@@ -17,10 +17,10 @@ IRs, semantic assembly, and a Hermes-compatible regular-expression compiler.
 - Inspect normalized semantic IR and assemble the supported HBC 96 subset.
 - Compile regular-expression literals to Hermes-compatible regex bytecode.
 
-Mercury is dual-licensed under [GPLv3](LICENSE) or an alternative
-[commercial license](LICENSE-commercial). Cargo metadata identifies the GPLv3
-option as `GPL-3.0-only`; see the commercial license for its terms and employer
-exemption.
+Mercury is licensed under the [Apache License 2.0](LICENSE). The regex module
+incorporates ported Hermes and libc++ code; their permissive license notices
+are in [`LICENSE-hermes`](crates/swc/LICENSE-hermes) and
+[`LICENSE-libcxx`](crates/swc/LICENSE-libcxx).
 
 ## Library quickstart
 

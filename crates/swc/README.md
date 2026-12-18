@@ -256,3 +256,9 @@ executed, decompiled to SWC, rebuilt with `HbcCompiler`, and executed again.
 Exit status, stdout, and normalized stderr must match. See the workspace
 [test guide](../../test/README.md) for external corpus controls and fixture
 commands.
+
+## License
+
+Mercury is licensed under the [Apache License 2.0](LICENSE). The regex module
+incorporates ported Hermes and libc++ code; their permissive license notices
+are in [`LICENSE-hermes`](LICENSE-hermes) and [`LICENSE-libcxx`](LICENSE-libcxx).
