@@ -716,59 +716,6 @@ impl Compiler {
     }
 }
 
-fn is_proto_setter_name(name: &PropName) -> bool {
-    match name {
-        PropName::Ident(identifier) => identifier.sym == "__proto__",
-        PropName::Str(string) => string.value.as_str() == Some("__proto__"),
-        _ => false,
-    }
-}
-
-fn property_function_name(name: &PropName, prefix: &str) -> String {
-    let value = match name {
-        PropName::Ident(identifier) => identifier.sym.to_string(),
-        PropName::Str(string) => match string.value.as_str() {
-            Some(value) => value.to_owned(),
-            None => return String::new(),
-        },
-        PropName::Num(number) if number.value == 0.0 => "0".into(),
-        PropName::Num(number) => number.value.to_string(),
-        PropName::BigInt(value) => value.value.to_string(),
-        PropName::Computed(_) => return String::new(),
-    };
-    format!("{prefix}{value}")
-}
-
-fn binary_opcode(operator: BinaryOp) -> Option<&'static str> {
-    Some(match operator {
-        BinaryOp::EqEq => "Eq",
-        BinaryOp::NotEq => "Neq",
-        BinaryOp::EqEqEq => "StrictEq",
-        BinaryOp::NotEqEq => "StrictNeq",
-        BinaryOp::Lt => "Less",
-        BinaryOp::LtEq => "LessEq",
-        BinaryOp::Gt => "Greater",
-        BinaryOp::GtEq => "GreaterEq",
-        BinaryOp::LShift => "LShift",
-        BinaryOp::RShift => "RShift",
-        BinaryOp::ZeroFillRShift => "URshift",
-        BinaryOp::Add => "Add",
-        BinaryOp::Sub => "Sub",
-        BinaryOp::Mul => "Mul",
-        BinaryOp::Div => "Div",
-        BinaryOp::Mod => "Mod",
-        BinaryOp::BitOr => "BitOr",
-        BinaryOp::BitXor => "BitXor",
-        BinaryOp::BitAnd => "BitAnd",
-        BinaryOp::In => "IsIn",
-        BinaryOp::InstanceOf => "InstanceOf",
-        BinaryOp::LogicalOr
-        | BinaryOp::LogicalAnd
-        | BinaryOp::Exp
-        | BinaryOp::NullishCoalescing => return None,
-    })
-}
-
 fn defines_first_register(name: &str) -> bool {
     name.starts_with("Load")
         || name.starts_with("Create")
@@ -830,48 +777,4 @@ fn defines_first_register(name: &str) -> bool {
 
 fn reg(value: u8) -> DecodedOperand {
     DecodedOperand::U8(value)
-}
-
-fn unsupported_statement(statement: &Stmt) -> Error {
-    Error::Unsupported(format!(
-        "{} statements are not supported by native compilation yet",
-        match statement {
-            Stmt::With(_) => "with",
-            Stmt::Return(_) => "return",
-            Stmt::Labeled(_) => "labeled",
-            Stmt::Break(_) => "invalid break",
-            Stmt::Continue(_) => "invalid continue",
-            Stmt::If(_) => "invalid if",
-            Stmt::Switch(_) => "switch",
-            Stmt::Throw(_) => "throw",
-            Stmt::Try(_) => "try",
-            Stmt::While(_) => "invalid while",
-            Stmt::DoWhile(_) => "invalid do-while",
-            Stmt::For(_) => "invalid for",
-            Stmt::ForIn(_) => "for-in",
-            Stmt::ForOf(_) => "for-of",
-            Stmt::Decl(_) => "this declaration",
-            _ => "this",
-        }
-    ))
-}
-
-fn unsupported_expression(expression: &Expr) -> Error {
-    Error::Unsupported(format!(
-        "{} expressions are not supported by native compilation yet",
-        match expression {
-            Expr::This(_) => "this",
-            Expr::Array(_) => "array",
-            Expr::Object(_) => "object",
-            Expr::Fn(_) => "function",
-            Expr::Arrow(_) => "arrow function",
-            Expr::Class(_) => "class",
-            Expr::Cond(_) => "invalid conditional",
-            Expr::New(_) => "new",
-            Expr::Update(_) => "update",
-            Expr::Yield(_) => "yield",
-            Expr::Await(_) => "await",
-            _ => "this",
-        }
-    ))
 }

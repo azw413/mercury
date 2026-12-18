@@ -1236,3 +1236,27 @@ impl Compiler {
         Ok(())
     }
 }
+
+fn unsupported_statement(statement: &Stmt) -> Error {
+    Error::Unsupported(format!(
+        "{} statements are not supported by native compilation yet",
+        match statement {
+            Stmt::With(_) => "with",
+            Stmt::Return(_) => "return",
+            Stmt::Labeled(_) => "labeled",
+            Stmt::Break(_) => "invalid break",
+            Stmt::Continue(_) => "invalid continue",
+            Stmt::If(_) => "invalid if",
+            Stmt::Switch(_) => "switch",
+            Stmt::Throw(_) => "throw",
+            Stmt::Try(_) => "try",
+            Stmt::While(_) => "invalid while",
+            Stmt::DoWhile(_) => "invalid do-while",
+            Stmt::For(_) => "invalid for",
+            Stmt::ForIn(_) => "for-in",
+            Stmt::ForOf(_) => "for-of",
+            Stmt::Decl(_) => "this declaration",
+            _ => "this",
+        }
+    ))
+}
