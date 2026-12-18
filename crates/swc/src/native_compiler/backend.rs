@@ -651,3 +651,230 @@ impl Compiler {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::*;
+
+    fn coalesce(compiler: &mut Compiler) {
+        compiler
+            .coalesce_register_moves(&mercury_spec_builtin::load_spec(96).unwrap().bytecode)
+            .unwrap();
+    }
+
+    fn propagate(compiler: &mut Compiler) {
+        compiler
+            .propagate_register_copies(&mercury_spec_builtin::load_spec(96).unwrap().bytecode)
+            .unwrap();
+    }
+
+    fn register(operand: &DecodedOperand) -> u32 {
+        match operand {
+            DecodedOperand::U8(value) => u32::from(*value),
+            DecodedOperand::U16(value) => u32::from(*value),
+            DecodedOperand::U32(value) => *value,
+            _ => panic!("expected a register operand"),
+        }
+    }
+
+    #[test]
+    fn coalesces_a_single_use_move_into_its_producer() {
+        let mut compiler = Compiler::new(96);
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(42)]);
+        compiler.emit("Mov", vec![reg(2), reg(1)]);
+        compiler.emit("Ret", vec![reg(2)]);
+
+        coalesce(&mut compiler);
+
+        assert_eq!(compiler.instructions.len(), 2);
+        assert_eq!(register(&compiler.instructions[0].operands[0]), 2);
+        assert_eq!(compiler.instructions[1].name, "Ret");
+    }
+
+    #[test]
+    fn preserves_a_move_when_the_destination_is_live() {
+        let mut compiler = Compiler::new(96);
+        compiler.emit("LoadConstUInt8", vec![reg(2), DecodedOperand::U8(7)]);
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(42)]);
+        compiler.emit("Add", vec![reg(3), reg(2), reg(2)]);
+        compiler.emit("Mov", vec![reg(2), reg(1)]);
+        compiler.emit("Ret", vec![reg(2)]);
+
+        coalesce(&mut compiler);
+
+        assert_eq!(compiler.instructions.len(), 5);
+        assert_eq!(register(&compiler.instructions[1].operands[0]), 1);
+    }
+
+    #[test]
+    fn preserves_a_move_when_the_source_has_another_use() {
+        let mut compiler = Compiler::new(96);
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(42)]);
+        compiler.emit("Mov", vec![reg(2), reg(1)]);
+        compiler.emit("Ret", vec![reg(1)]);
+
+        coalesce(&mut compiler);
+
+        assert_eq!(compiler.instructions.len(), 3);
+        assert_eq!(compiler.instructions[1].name, "Mov");
+    }
+
+    #[test]
+    fn does_not_coalesce_across_a_label() {
+        let mut compiler = Compiler::new(96);
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(42)]);
+        let label = compiler.new_label();
+        compiler.mark_label(label).unwrap();
+        compiler.emit("Mov", vec![reg(2), reg(1)]);
+        compiler.emit("Ret", vec![reg(2)]);
+
+        coalesce(&mut compiler);
+
+        assert_eq!(compiler.instructions.len(), 3);
+        assert_eq!(compiler.instructions[1].name, "Mov");
+    }
+
+    #[test]
+    fn does_not_coalesce_an_outgoing_frame_move() {
+        let mut compiler = Compiler::new(96);
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(42)]);
+        compiler.emit_frame_move(1, 1);
+        compiler.emit("Ret", vec![reg(0)]);
+
+        coalesce(&mut compiler);
+
+        assert_eq!(compiler.instructions.len(), 3);
+        assert_eq!(compiler.instructions[1].name, "Mov");
+    }
+
+    #[test]
+    fn remaps_labels_and_pending_positions_after_coalescing() {
+        let mut compiler = Compiler::new(96);
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(42)]);
+        compiler.emit("Mov", vec![reg(2), reg(1)]);
+        let target = compiler.new_label();
+        compiler.emit_branch("JmpLong", target, None);
+        compiler.mark_label(target).unwrap();
+        compiler.emit("Ret", vec![reg(2)]);
+
+        coalesce(&mut compiler);
+
+        assert_eq!(compiler.branches[0].instruction, 1);
+        assert_eq!(compiler.branches[0].target, target);
+        assert_eq!(compiler.labels[target], Some(2));
+        assert_eq!(compiler.instructions.len(), 3);
+    }
+
+    #[test]
+    fn preserves_a_destination_live_in_an_exception_handler() {
+        let mut compiler = Compiler::new(96);
+        let start = compiler.new_label();
+        let end = compiler.new_label();
+        let target = compiler.new_label();
+        compiler.mark_label(start).unwrap();
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(42)]);
+        compiler.emit("GetGlobalObject", vec![reg(3)]);
+        compiler.emit("Mov", vec![reg(2), reg(1)]);
+        compiler.mark_label(end).unwrap();
+        compiler.mark_label(target).unwrap();
+        compiler.emit("Catch", vec![reg(4)]);
+        compiler.emit("Ret", vec![reg(2)]);
+        compiler
+            .exception_handlers
+            .push(PendingExceptionHandler { start, end, target });
+
+        coalesce(&mut compiler);
+
+        assert_eq!(compiler.instructions.len(), 5);
+        assert_eq!(compiler.instructions[2].name, "Mov");
+        assert_eq!(register(&compiler.instructions[0].operands[0]), 1);
+    }
+
+    #[test]
+    fn coalesces_when_exception_handlers_do_not_read_the_destination() {
+        let mut compiler = Compiler::new(96);
+        let start = compiler.new_label();
+        let end = compiler.new_label();
+        let target = compiler.new_label();
+        compiler.mark_label(start).unwrap();
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(42)]);
+        compiler.emit("GetGlobalObject", vec![reg(3)]);
+        compiler.emit("Mov", vec![reg(2), reg(1)]);
+        compiler.mark_label(end).unwrap();
+        compiler.mark_label(target).unwrap();
+        compiler.emit("Catch", vec![reg(4)]);
+        compiler.emit("Ret", vec![reg(4)]);
+        compiler
+            .exception_handlers
+            .push(PendingExceptionHandler { start, end, target });
+
+        coalesce(&mut compiler);
+
+        assert_eq!(compiler.instructions.len(), 4);
+        assert_eq!(register(&compiler.instructions[0].operands[0]), 2);
+        assert_eq!(compiler.instructions[1].name, "GetGlobalObject");
+        assert_eq!(compiler.instructions[2].name, "Catch");
+    }
+
+    #[test]
+    fn forwards_a_copy_with_a_multi_use_source() {
+        let mut compiler = Compiler::new(96);
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(42)]);
+        compiler.emit("Mov", vec![reg(2), reg(1)]);
+        compiler.emit("Add", vec![reg(3), reg(2), reg(1)]);
+        compiler.emit("Ret", vec![reg(3)]);
+
+        propagate(&mut compiler);
+
+        assert_eq!(compiler.instructions.len(), 3);
+        assert_eq!(compiler.instructions[1].name, "Add");
+        assert_eq!(register(&compiler.instructions[1].operands[1]), 1);
+        assert_eq!(register(&compiler.instructions[1].operands[2]), 1);
+    }
+
+    #[test]
+    fn does_not_forward_across_a_source_redefinition() {
+        let mut compiler = Compiler::new(96);
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(42)]);
+        compiler.emit("Mov", vec![reg(2), reg(1)]);
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(9)]);
+        compiler.emit("Ret", vec![reg(2)]);
+
+        propagate(&mut compiler);
+
+        assert_eq!(compiler.instructions.len(), 4);
+        assert_eq!(compiler.instructions[1].name, "Mov");
+        assert_eq!(register(&compiler.instructions[3].operands[0]), 2);
+    }
+
+    #[test]
+    fn does_not_forward_a_copy_across_a_label() {
+        let mut compiler = Compiler::new(96);
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(42)]);
+        compiler.emit("Mov", vec![reg(2), reg(1)]);
+        let label = compiler.new_label();
+        compiler.mark_label(label).unwrap();
+        compiler.emit("Ret", vec![reg(2)]);
+
+        propagate(&mut compiler);
+
+        assert_eq!(compiler.instructions.len(), 3);
+        assert_eq!(compiler.instructions[1].name, "Mov");
+        assert_eq!(register(&compiler.instructions[2].operands[0]), 2);
+    }
+
+    #[test]
+    fn forwards_a_chain_of_single_use_copies() {
+        let mut compiler = Compiler::new(96);
+        compiler.emit("LoadConstUInt8", vec![reg(1), DecodedOperand::U8(42)]);
+        compiler.emit("Mov", vec![reg(2), reg(1)]);
+        compiler.emit("Mov", vec![reg(3), reg(2)]);
+        compiler.emit("Ret", vec![reg(3)]);
+
+        propagate(&mut compiler);
+
+        assert_eq!(compiler.instructions.len(), 2);
+        assert_eq!(compiler.instructions[1].name, "Ret");
+        assert_eq!(register(&compiler.instructions[1].operands[0]), 1);
+    }
+}
