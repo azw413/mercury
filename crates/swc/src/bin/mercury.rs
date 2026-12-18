@@ -1,3 +1,5 @@
+mod spec_extract;
+
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,11 +17,11 @@ use mercury_hbc::ir::{
     UnaryOpKind, Value, lower_module,
 };
 use mercury_hbc::spec_builtin::{load_spec, supported_versions};
-use mercury_hbc::spec_extract::hermes_dec::compare_against_hermes_dec;
-use mercury_hbc::spec_extract::{Extractor, ExtractorConfig};
 use mercury_hbc::{
     asm as mercury_asm, binary as mercury_binary, ir as mercury_ir, spec as mercury_spec,
 };
+use spec_extract::hermes_dec::compare_against_hermes_dec;
+use spec_extract::{Extractor, ExtractorConfig};
 
 #[derive(Debug, Parser)]
 #[command(name = "mercury")]

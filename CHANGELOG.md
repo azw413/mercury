@@ -2,6 +2,12 @@
 
 All notable changes to Mercury are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses semantic versioning.
 
+## [Unreleased]
+
+### Removed
+
+- Removed `spec_extract` from the public library API ahead of the 0.3.0 API contract. Specification extraction remains available through the `mercury extract-spec` CLI command as internal tooling.
+
 ## [0.2.5] - 2026-12-18
 
 ### Internal

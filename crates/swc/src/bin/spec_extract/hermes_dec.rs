@@ -1,14 +1,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::spec::{HermesSpec, OperandMeaning};
 use anyhow::{Context, Result};
+use mercury_hbc::spec::{HermesSpec, OperandMeaning};
 
 #[derive(Debug, Clone)]
 /// Summary of how a generated Mercury spec compares with `hermes-dec`.
 pub struct HermesDecComparison {
     pub opcode_module_path: PathBuf,
-    pub opcode_count_matches: bool,
     pub opcode_mismatches: Vec<String>,
     pub file_header_mismatches: Vec<String>,
 }
@@ -106,7 +105,6 @@ pub fn compare_against_hermes_dec(
 
     Ok(HermesDecComparison {
         opcode_module_path,
-        opcode_count_matches: spec.bytecode.instructions.len() == reference.len(),
         opcode_mismatches,
         file_header_mismatches,
     })
@@ -271,4 +269,54 @@ fn expected_file_header_core_fields_from_hermes_dec(bytecode_version: u32) -> Ve
     fields.push("debugInfoOffset");
 
     fields
+}
+
+#[cfg(test)]
+mod tests {
+    use super::compare_against_hermes_dec;
+    use mercury_hbc::spec::HermesSpec;
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn package_root() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    }
+
+    #[test]
+    #[ignore = "requires HERMES_DEC_ROOT pointing to a hermes-dec checkout"]
+    fn generated_hbc89_json_matches_hermes_dec_with_only_known_gaps() {
+        let spec_path = package_root().join("spec/generated/hbc89.json");
+        let hermes_dec_root = PathBuf::from(
+            std::env::var_os("HERMES_DEC_ROOT")
+                .expect("set HERMES_DEC_ROOT to a hermes-dec checkout"),
+        );
+
+        let spec_body = fs::read_to_string(&spec_path)
+            .unwrap_or_else(|err| panic!("failed to read {}: {err}", spec_path.display()));
+        let spec: HermesSpec = serde_json::from_str(&spec_body)
+            .unwrap_or_else(|err| panic!("failed to parse {}: {err}", spec_path.display()));
+
+        let comparison = compare_against_hermes_dec(&spec, &hermes_dec_root)
+            .unwrap_or_else(|err| panic!("comparison against hermes-dec failed: {err}"));
+
+        assert!(
+            comparison.file_header_mismatches.is_empty(),
+            "unexpected container mismatches: {:?}",
+            comparison.file_header_mismatches
+        );
+
+        let expected = vec![
+            "operand meanings differ for CreateGeneratorClosureLongIndex: mercury=[None, None, Some(FunctionId)] hermes-dec=[None, None, None]".to_owned(),
+            "operand meanings differ for CreateAsyncClosureLongIndex: mercury=[None, None, Some(FunctionId)] hermes-dec=[None, None, None]".to_owned(),
+            "operand meanings differ for CreateGeneratorLongIndex: mercury=[None, None, Some(FunctionId)] hermes-dec=[None, None, None]".to_owned(),
+        ];
+
+        assert_eq!(
+            comparison.opcode_mismatches,
+            expected,
+            "unexpected opcode mismatches when validating {} against {}",
+            spec_path.display(),
+            comparison.opcode_module_path.display()
+        );
+    }
 }

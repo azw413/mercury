@@ -186,8 +186,10 @@ APIs are organized into modules:
 | `mercury_hbc::regex` | Hermes-compatible regular-expression bytecode compiler |
 | `mercury_hbc::spec` | Serializable versioned specification schema |
 | `mercury_hbc::spec_builtin` | Embedded generated specification registry |
-| `mercury_hbc::spec_extract` | Specification extraction from a Hermes checkout |
 | `mercury_hbc::disasm` | Placeholder for future standalone disassembly helpers |
+
+Specification extraction from a Hermes checkout remains available through the
+`mercury extract-spec` command, but it is internal tooling rather than library API.
 
 The central design rule is to handle bytecode versions through generated,
 versioned specs rather than scattered ad hoc parser branches. Raw decoding keeps

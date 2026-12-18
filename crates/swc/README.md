@@ -92,9 +92,10 @@ coverage.
 
 The same crate exposes `binary` for HBC parsing and writing, `ir` for raw and
 semantic representations, `asm` for semantic assembly, `regex` for Hermes regex
-bytecode, `spec` and `spec_builtin` for versioned specifications, and
-`spec_extract` for extracting specifications from a Hermes checkout. None of
-these requires a separate crate dependency.
+bytecode, `spec` and `spec_builtin` for versioned specifications. None of these
+requires a separate crate dependency. Specification extraction remains available
+through the `mercury extract-spec` command but is internal implementation rather
+than library API.
 
 ## Cargo examples
 

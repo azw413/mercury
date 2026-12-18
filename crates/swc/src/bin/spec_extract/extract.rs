@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use crate::spec::{
+use anyhow::{Context, Result};
+use mercury_hbc::spec::{
     BitfieldFieldSpec, BitfieldSpec, BuiltinKind, BuiltinSpec, BytecodeSpec, ContainerSpec,
     FieldSpec, HermesSpec, InstructionFlags, InstructionOperandSpec, InstructionSpec,
     OperandMeaning, OperandTypeSpec, RawBufferSpec, RawDebugInfoSpec, RawDebugOffsetsSpec,
@@ -12,7 +13,6 @@ use crate::spec::{
     SemanticFunctionSpec, SemanticInstructionSpec, SemanticModuleSpec, SemanticSideTableSpec,
     SemanticSpec, StructSpec,
 };
-use anyhow::{Context, Result};
 
 use crate::spec_extract::hermes_source::HermesSource;
 
