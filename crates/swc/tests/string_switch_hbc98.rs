@@ -75,8 +75,10 @@ fn resolve_string(container: &mercury_hbc::binary::HbcContainer, string_id: u32)
     if entry.is_utf16 {
         let bytes = container.string_storage.get(offset..offset + length * 2)?;
         let words = bytes
-            .chunks_exact(2)
-            .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|chunk| u16::from_le_bytes(*chunk))
             .collect::<Vec<_>>();
         String::from_utf16(&words).ok()
     } else {

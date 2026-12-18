@@ -427,7 +427,7 @@ mod tests {
         assert_eq!(f0.offset, 0x320);
         assert_eq!(f0.param_count, 1);
         assert_eq!(f0.bytecode_size_in_bytes, 235);
-        assert_eq!(f0.flags.has_debug_info, true);
+        assert!(f0.flags.has_debug_info);
 
         let f1 = &parsed.function_headers[1];
         assert_eq!(f1.offset, 0x40b);

@@ -1,6 +1,6 @@
 use std::fmt::Write as _;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -283,7 +283,7 @@ fn build_minimal_module_from_semantic(
 }
 
 fn render_assembled_module(
-    input: &PathBuf,
+    input: &Path,
     target_version: u32,
     raised: &mercury_asm::RaisedAssemblyModule,
     bytecode_spec: &mercury_spec::BytecodeSpec,
@@ -337,7 +337,7 @@ fn detect_bytecode_version(bytes: &[u8]) -> anyhow::Result<u32> {
 }
 
 fn render_raw_module(
-    input: &PathBuf,
+    input: &Path,
     raw: &mercury_ir::RawModule,
     container: &mercury_binary::HbcContainer,
     spec: &mercury_spec::HermesSpec,
@@ -387,18 +387,17 @@ fn render_raw_module(
                 instruction.name,
                 render_operands(function, instruction, raw, container, spec, &labels)
             );
-            if instruction.name == "StringSwitchImm" {
-                if let Some(table) = function
+            if instruction.name == "StringSwitchImm"
+                && let Some(table) = function
                     .string_switch_tables
                     .iter()
                     .find(|table| table.instruction_offset == instruction.offset)
-                {
-                    for case in &table.cases {
-                        let label = resolve_string(case.string_id, container)
-                            .unwrap_or_else(|| format!("?{}", case.string_id));
-                        let target = instruction.offset as i64 + i64::from(case.displacement);
-                        let _ = writeln!(out, "    case {label:?} -> {target:04x}");
-                    }
+            {
+                for case in &table.cases {
+                    let label = resolve_string(case.string_id, container)
+                        .unwrap_or_else(|| format!("?{}", case.string_id));
+                    let target = instruction.offset as i64 + i64::from(case.displacement);
+                    let _ = writeln!(out, "    case {label:?} -> {target:04x}");
                 }
             }
         }
@@ -411,7 +410,7 @@ fn render_raw_module(
 }
 
 fn render_semantic_module(
-    input: &PathBuf,
+    input: &Path,
     semantic: &SemanticModule,
     raw: &mercury_ir::RawModule,
     container: &mercury_binary::HbcContainer,
@@ -1231,10 +1230,10 @@ fn render_operand(
     container: &mercury_binary::HbcContainer,
     labels: &std::collections::BTreeMap<u32, String>,
 ) -> String {
-    if let Some(target) = branch_target(instruction.offset, operand, &operand_spec.kind) {
-        if let Some(label) = labels.get(&target) {
-            return label.clone();
-        }
+    if let Some(target) = branch_target(instruction.offset, operand, &operand_spec.kind)
+        && let Some(label) = labels.get(&target)
+    {
+        return label.clone();
     }
 
     match operand_spec.kind.as_str() {
@@ -1290,10 +1289,10 @@ fn render_function_name(
         return format!("function_{}", function.function_index);
     };
 
-    if let Some(name) = resolve_string(header.function_name, container) {
-        if !name.is_empty() {
-            return format!("{name:?}");
-        }
+    if let Some(name) = resolve_string(header.function_name, container)
+        && !name.is_empty()
+    {
+        return format!("{name:?}");
     }
 
     let _ = raw;
@@ -1357,8 +1356,10 @@ fn resolve_string(string_id: u32, container: &mercury_binary::HbcContainer) -> O
         let byte_len = length.checked_mul(2)?;
         let slice = container.string_storage.get(offset..offset + byte_len)?;
         let words = slice
-            .chunks_exact(2)
-            .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|chunk| u16::from_le_bytes(*chunk))
             .collect::<Vec<_>>();
         String::from_utf16(&words).ok()
     } else {

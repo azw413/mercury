@@ -358,8 +358,7 @@ pub fn build_minimal_module(
     let function_info_bytes =
         build_function_infos(module, &mut function_headers, function_infos_start);
 
-    let mut bytes = Vec::new();
-    bytes.resize(FILE_HEADER_SIZE, 0);
+    let mut bytes = vec![0; FILE_HEADER_SIZE];
 
     for header in &function_headers {
         bytes.extend_from_slice(&write_function_header_entry(header, module.version));
@@ -853,7 +852,7 @@ fn empty_debug_info_section(version: u32) -> Vec<u8> {
 }
 
 fn align_up(value: usize, alignment: usize) -> usize {
-    if value % alignment == 0 {
+    if value.is_multiple_of(alignment) {
         value
     } else {
         value + (alignment - (value % alignment))

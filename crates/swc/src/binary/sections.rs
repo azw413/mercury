@@ -247,7 +247,7 @@ fn apply_section_range(
 
 /// Aligns a byte offset upward to the requested alignment.
 pub fn align_up(value: usize, alignment: usize) -> usize {
-    if value % alignment == 0 {
+    if value.is_multiple_of(alignment) {
         value
     } else {
         value + (alignment - (value % alignment))

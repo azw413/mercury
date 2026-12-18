@@ -146,19 +146,19 @@ fn parse_hermes_dec_opcode_module(source: &str) -> Vec<HermesDecInstruction> {
 
     for line in source.lines() {
         let line = line.trim();
-        if let Some((name, operand_index, meaning)) = parse_py_operand_meaning(line) {
-            if let Some(instruction) = instructions.iter_mut().find(|inst| inst.name == name) {
-                let index = operand_index as usize;
-                if index < instruction.meanings.len() {
-                    instruction.meanings[index] = Some(meaning);
-                }
+        if let Some((name, operand_index, meaning)) = parse_py_operand_meaning(line)
+            && let Some(instruction) = instructions.iter_mut().find(|inst| inst.name == name)
+        {
+            let index = operand_index as usize;
+            if index < instruction.meanings.len() {
+                instruction.meanings[index] = Some(meaning);
             }
         }
 
-        if let Some(name) = line.strip_suffix(".has_ret_target = True") {
-            if let Some(instruction) = instructions.iter_mut().find(|inst| inst.name == name) {
-                instruction.has_ret_target = true;
-            }
+        if let Some(name) = line.strip_suffix(".has_ret_target = True")
+            && let Some(instruction) = instructions.iter_mut().find(|inst| inst.name == name)
+        {
+            instruction.has_ret_target = true;
         }
     }
 

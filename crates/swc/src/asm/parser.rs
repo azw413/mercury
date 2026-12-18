@@ -477,7 +477,7 @@ fn parse_non_register_operand(
     Ok(SemanticOperand::Bareword(token.to_owned()))
 }
 
-fn parse_string_literal<'a>(line_no: usize, token: &'a str) -> Result<&'a str, AssemblyParseError> {
+fn parse_string_literal(line_no: usize, token: &str) -> Result<&str, AssemblyParseError> {
     if !(token.starts_with('"') && token.ends_with('"')) {
         return Err(AssemblyParseError::InvalidStringLiteral {
             line: line_no,

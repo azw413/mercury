@@ -141,7 +141,7 @@ fn uses_hbc98_private_builtin_ids() {
     let ids = raw
         .functions
         .iter()
-        .flat_map(|function| builtin_ids(function))
+        .flat_map(builtin_ids)
         .collect::<Vec<_>>();
 
     assert!(ids.contains(&48), "missing array-spread builtin: {ids:?}");

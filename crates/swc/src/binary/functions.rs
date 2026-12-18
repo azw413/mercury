@@ -471,7 +471,7 @@ fn read_u32(bytes: &[u8], offset: usize) -> u32 {
 }
 
 fn align_up(value: usize, alignment: usize) -> usize {
-    if value % alignment == 0 {
+    if value.is_multiple_of(alignment) {
         value
     } else {
         value + (alignment - (value % alignment))

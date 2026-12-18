@@ -685,19 +685,14 @@ pub fn decompile(bytes: &[u8]) -> Result<SwcModule, Error> {
         wrapper_args.push(b::new(b::member(b::this(), b::string("WeakMap")), vec![]));
     }
     if needs_copy_data_runtime {
-        for (name, value) in [(
-            "_has_own",
+        wrapper_params.push("_has_own".into());
+        wrapper_args.push(b::member(
             b::member(
-                b::member(
-                    b::member(b::this(), b::string("Object")),
-                    b::string("prototype"),
-                ),
-                b::string("hasOwnProperty"),
+                b::member(b::this(), b::string("Object")),
+                b::string("prototype"),
             ),
-        )] {
-            wrapper_params.push(name.into());
-            wrapper_args.push(value);
-        }
+            b::string("hasOwnProperty"),
+        ));
     }
     if needs_copy_data_runtime || needs_restricted_global {
         wrapper_params.push("_get_own_descriptor".into());
@@ -953,11 +948,11 @@ struct ClosureInlineVisitor<'a, 'b> {
 
 impl VisitMut for ClosureInlineVisitor<'_, '_> {
     fn visit_mut_expr(&mut self, expression: &mut Expr) {
-        if let Some((target, environment)) = closure_factory_target(expression) {
-            if self.expander.inlineable[target] {
-                *expression = *self.expander.expand(target, environment);
-                return;
-            }
+        if let Some((target, environment)) = closure_factory_target(expression)
+            && self.expander.inlineable[target]
+        {
+            *expression = *self.expander.expand(target, environment);
+            return;
         }
         expression.visit_mut_children_with(self);
     }
@@ -1060,9 +1055,9 @@ impl Lower<'_> {
             .get(offset..end)
             .ok_or_else(error)?;
         if entry.is_utf16 {
+            let (units, _) = data.as_chunks::<2>();
             Ok(wtf8_from_utf16(
-                data.chunks_exact(2)
-                    .map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]])),
+                units.iter().map(|bytes| u16::from_le_bytes(*bytes)),
             ))
         } else {
             Ok(wtf8_from_utf16(data.iter().map(|byte| u16::from(*byte))))
@@ -2366,7 +2361,10 @@ impl Lower<'_> {
                     let keys = self.shaped_object_keys(f, op, uint(op, 1)?)?;
                     b::call(
                         b::id("_shaped_object"),
-                        vec![b::object(entries), b::array(keys)],
+                        vec![
+                            b::object(entries),
+                            b::array(keys.into_iter().map(Box::new).collect()),
+                        ],
                     )
                 } else {
                     b::object(self.object_entries(
@@ -2385,7 +2383,7 @@ impl Lower<'_> {
                     b::id("_shaped_object"),
                     vec![
                         b::object_with_parent_and_entries(r(1)?, entries),
-                        b::array(keys),
+                        b::array(keys.into_iter().map(Box::new).collect()),
                     ],
                 )
             }
@@ -2571,7 +2569,7 @@ impl Lower<'_> {
         f: &RawFunction,
         op: &RawInstruction,
         shape_index: u32,
-    ) -> Result<Vec<Box<Expr>>, Error> {
+    ) -> Result<Vec<Expr>, Error> {
         let shape = self
             .container
             .object_shape_table
@@ -2585,14 +2583,14 @@ impl Lower<'_> {
         )?
         .into_iter()
         .map(|key| match key {
-            literal::LiteralValue::String(id) => Ok(b::wtf8_string(self.string(id)?)),
+            literal::LiteralValue::String(id) => Ok(*b::wtf8_string(self.string(id)?)),
             literal::LiteralValue::Number(number)
                 if number.is_finite()
                     && number >= 0.0
                     && number <= f64::from(u32::MAX)
                     && number.fract() == 0.0 =>
             {
-                Ok(b::number(number))
+                Ok(*b::number(number))
             }
             _ => Err(unsupported(f, op, "invalid buffered object key")),
         })

@@ -212,6 +212,16 @@ struct SyntaxRegisterReserve {
     scope_registers: usize,
 }
 
+struct FunctionStart {
+    function_id: u32,
+    bindings: Vec<(String, BindingKind)>,
+    parent_scope: Option<Rc<FunctionScope>>,
+    is_global: bool,
+    kind: NativeFunctionKind,
+    strict: bool,
+    reserve: SyntaxRegisterReserve,
+}
+
 #[derive(Default)]
 struct CallArityFinder {
     max_arguments: usize,
@@ -529,18 +539,18 @@ impl Compiler {
         }
         let mut call_arity = CallArityFinder::default();
         script.body.visit_with(&mut call_arity);
-        let global_environment_size = self.begin_function(
-            0,
-            lexical_bindings,
-            None,
-            true,
-            NativeFunctionKind::Regular,
+        let global_environment_size = self.begin_function(FunctionStart {
+            function_id: 0,
+            bindings: lexical_bindings,
+            parent_scope: None,
+            is_global: true,
+            kind: NativeFunctionKind::Regular,
             strict,
-            SyntaxRegisterReserve {
+            reserve: SyntaxRegisterReserve {
                 call_arguments: call_arity.max_arguments,
                 scope_registers: call_arity.max_scope_depth,
             },
-        )?;
+        })?;
         if captures_this {
             self.initialize_lexical_this()?;
         }
@@ -612,16 +622,16 @@ impl Compiler {
             .map_err(|error| Error::Bytecode(error.to_string()))
     }
 
-    fn begin_function(
-        &mut self,
-        function_id: u32,
-        bindings: Vec<(String, BindingKind)>,
-        parent_scope: Option<Rc<FunctionScope>>,
-        is_global: bool,
-        kind: NativeFunctionKind,
-        strict: bool,
-        reserve: SyntaxRegisterReserve,
-    ) -> Result<u32, Error> {
+    fn begin_function(&mut self, start: FunctionStart) -> Result<u32, Error> {
+        let FunctionStart {
+            function_id,
+            bindings,
+            parent_scope,
+            is_global,
+            kind,
+            strict,
+            reserve,
+        } = start;
         self.instructions.clear();
         self.next_register = 0;
         self.frame_size = 0;
@@ -1096,18 +1106,18 @@ impl Compiler {
             PendingFunctionBody::Block(body) => body.stmts.visit_with(&mut call_arity),
             PendingFunctionBody::Expression(expression) => expression.visit_with(&mut call_arity),
         }
-        let environment_size = self.begin_function(
-            pending.id,
-            parameter_bindings,
-            pending.parent_scope,
-            false,
-            pending.kind,
-            pending.strict,
-            SyntaxRegisterReserve {
+        let environment_size = self.begin_function(FunctionStart {
+            function_id: pending.id,
+            bindings: parameter_bindings,
+            parent_scope: pending.parent_scope,
+            is_global: false,
+            kind: pending.kind,
+            strict: pending.strict,
+            reserve: SyntaxRegisterReserve {
                 call_arguments: call_arity.max_arguments,
                 scope_registers: call_arity.max_scope_depth + body_bindings.len().div_ceil(255),
             },
-        )?;
+        })?;
         self.current_function_resumable = matches!(
             pending.params.as_slice(),
             [Pat::Ident(action), Pat::Ident(resume)]
@@ -1954,10 +1964,8 @@ impl Compiler {
                         qualifies = false;
                         break;
                     }
-                    match self.intern(value, StringKind::String) {
-                        Ok(id) => cases.push((id, label)),
-                        Err(error) => return Err(error),
-                    }
+                    let id = self.intern(value, StringKind::String)?;
+                    cases.push((id, label));
                 }
                 if qualifies {
                     self.emit(
@@ -2828,10 +2836,11 @@ impl Compiler {
     }
 
     fn compile_object(&mut self, object: &swc_core::ecma::ast::ObjectLit) -> Result<u8, Error> {
-        if self.version >= 98 && object.props.len() > usize::from(u16::MAX) {
-            if let Some(output) = self.compile_buffered_object(object)? {
-                return Ok(output);
-            }
+        if self.version >= 98
+            && object.props.len() > usize::from(u16::MAX)
+            && let Some(output) = self.compile_buffered_object(object)?
+        {
+            return Ok(output);
         }
         let output = self.alloc_register()?;
         self.emit("NewObject", vec![reg(output)]);
@@ -5002,8 +5011,8 @@ impl Compiler {
             successors[branch.instruction].push(label_position(branch.target)?);
         }
         for &(start, end, target) in &handlers {
-            for instruction in start..end {
-                successors[instruction].push(target);
+            for instruction_successors in &mut successors[start..end] {
+                instruction_successors.push(target);
             }
         }
 
@@ -5031,8 +5040,8 @@ impl Compiler {
             }
         }
         for &(start, end, target) in &handlers {
-            for instruction in start..end {
-                protected_live[instruction].extend(live_in[target].iter().copied());
+            for protected in &mut protected_live[start..end] {
+                protected.extend(live_in[target].iter().copied());
             }
         }
         Ok(protected_live)

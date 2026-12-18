@@ -431,11 +431,7 @@ impl Parser<'_> {
     }
 
     fn close_alternation(&mut self, stack: &mut Vec<StackElement>) {
-        if stack
-            .last()
-            .is_some_and(|top| top.frame == Frame::Alternation)
-        {
-            let mut top = stack.pop().unwrap();
+        if let Some(mut top) = stack.pop_if(|top| top.frame == Frame::Alternation) {
             let last = self.re.splice_out(top.splice_point);
             top.alternatives.push(last);
             self.re.push_alternation(top.alternatives);

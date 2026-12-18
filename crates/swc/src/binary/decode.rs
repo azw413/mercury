@@ -267,9 +267,10 @@ fn decode_switch_tables(
                 .ok_or(HbcDecodeError::SwitchTableOutOfRange {
                     offset: instruction.offset,
                 })?;
-        let displacements = table_bytes
-            .chunks_exact(4)
-            .map(|entry| i32::from_le_bytes(entry.try_into().expect("four-byte switch entry")))
+        let (entries, _) = table_bytes.as_chunks::<4>();
+        let displacements = entries
+            .iter()
+            .map(|entry| i32::from_le_bytes(*entry))
             .collect();
         tables.push(RawSwitchTable {
             instruction_offset: instruction.offset,
@@ -428,19 +429,12 @@ fn decode_string_switch_tables(
                 offset: instruction.offset,
             },
         )?;
-        let cases = table_bytes
-            .chunks_exact(8)
+        let (entries, _) = table_bytes.as_chunks::<8>();
+        let cases = entries
+            .iter()
             .map(|entry| RawStringSwitchCase {
-                string_id: u32::from_le_bytes(
-                    entry[0..4]
-                        .try_into()
-                        .expect("string id half of switch case"),
-                ),
-                displacement: i32::from_le_bytes(
-                    entry[4..8]
-                        .try_into()
-                        .expect("displacement half of switch case"),
-                ),
+                string_id: u32::from_le_bytes([entry[0], entry[1], entry[2], entry[3]]),
+                displacement: i32::from_le_bytes([entry[4], entry[5], entry[6], entry[7]]),
             })
             .collect();
         tables.push(RawStringSwitchTable {
@@ -538,10 +532,12 @@ mod tests {
         let bytes = write_string_switch_cases(&cases);
         assert_eq!(bytes.len(), 24);
         let reparsed = bytes
-            .chunks_exact(8)
+            .as_chunks::<8>()
+            .0
+            .iter()
             .map(|entry| RawStringSwitchCase {
-                string_id: u32::from_le_bytes(entry[0..4].try_into().unwrap()),
-                displacement: i32::from_le_bytes(entry[4..8].try_into().unwrap()),
+                string_id: u32::from_le_bytes([entry[0], entry[1], entry[2], entry[3]]),
+                displacement: i32::from_le_bytes([entry[4], entry[5], entry[6], entry[7]]),
             })
             .collect::<Vec<_>>();
         assert_eq!(reparsed, cases);

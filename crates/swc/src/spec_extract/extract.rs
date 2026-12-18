@@ -659,13 +659,13 @@ fn extract_builtins(source: &str) -> Vec<BuiltinSpec> {
                 BuiltinKind::PrivateBuiltin,
                 body.trim_end_matches(')').to_owned(),
             ))
-        } else if let Some(body) = line.strip_prefix("JS_BUILTIN(") {
-            Some((
-                BuiltinKind::JsBuiltin,
-                body.trim_end_matches(')').to_owned(),
-            ))
         } else {
-            None
+            line.strip_prefix("JS_BUILTIN(").map(|body| {
+                (
+                    BuiltinKind::JsBuiltin,
+                    body.trim_end_matches(')').to_owned(),
+                )
+            })
         };
 
         if let Some((kind, name)) = parsed {
@@ -791,7 +791,7 @@ fn extract_bitfield_spec(source: &str, markers: &[&str], name: &str) -> Bitfield
     for source_line in source.lines() {
         let line = source_line.trim();
         if !in_declaration {
-            if markers.iter().any(|marker| line == *marker) {
+            if markers.contains(&line) {
                 in_declaration = true;
             }
             continue;
@@ -866,10 +866,9 @@ fn extract_bitfield_spec(source: &str, markers: &[&str], name: &str) -> Bitfield
 fn parse_bitfield_macro_line(line: &str) -> Option<BitfieldFieldSpec> {
     let body = if let Some(body) = line.strip_prefix("HERMES_FIRST_BITFIELD(") {
         body.trim_end_matches(");").trim()
-    } else if let Some(body) = line.strip_prefix("HERMES_NEXT_BITFIELD(") {
-        body.trim_end_matches(");").trim()
     } else {
-        return None;
+        let body = line.strip_prefix("HERMES_NEXT_BITFIELD(")?;
+        body.trim_end_matches(");").trim()
     };
 
     let parts = body.split(',').map(str::trim).collect::<Vec<_>>();
