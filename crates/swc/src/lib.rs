@@ -75,7 +75,6 @@ pub mod binary;
 mod cfg;
 mod compiler;
 mod decompile;
-mod decompile_runtime;
 mod decompiled_dispatcher;
 #[allow(missing_docs)]
 pub mod disasm;
