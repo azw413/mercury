@@ -4,6 +4,10 @@
 //! access/assignment emission helpers. Function pipeline management, scope
 //! construction, register allocation, and final backend layout remain outside it.
 
+use super::literals::{
+    BufferedLiteral, buffered_expression, buffered_key, buffered_property_name,
+    encode_buffered_literal,
+};
 use super::*;
 
 impl Compiler {
