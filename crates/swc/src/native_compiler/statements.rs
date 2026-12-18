@@ -4,6 +4,9 @@
 //! emission, and backend facilities in the parent compiler module, while keeping
 //! control-flow shapes and cleanup-region mechanics out of the central pipeline.
 
+use super::analysis::{
+    add_binding, collect_pattern_bindings, declaration_bindings, direct_lexical_bindings,
+};
 use super::*;
 
 impl Compiler {

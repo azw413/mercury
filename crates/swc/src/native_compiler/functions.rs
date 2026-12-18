@@ -5,6 +5,11 @@
 //! finished instruction buffers into function metadata. Expression and statement
 //! lowering are delegated to their respective modules.
 
+use super::analysis::{
+    add_binding, collect_pattern_bindings, collect_var_declarations, direct_lexical_bindings,
+    directive_prologue, pattern_binds, patterns_contain_arrow, pending_body_contains_arrow,
+    top_level_function_declarations,
+};
 use super::*;
 
 impl Compiler {
