@@ -1,3 +1,4 @@
+use crate::binary::error::HbcParseError;
 use crate::binary::functions::{
     FunctionBody, FunctionHeader, FunctionInfo, compute_function_bodies, parse_function_infos,
     parse_small_function_header, resolve_overflowed_function_headers, small_function_header_size,
@@ -13,7 +14,6 @@ use crate::binary::tables::{
     parse_u32_array,
 };
 use crate::spec::ContainerSpec;
-use thiserror::Error;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 /// Parsed Hermes container with typed top-level tables and function metadata.
@@ -38,31 +38,6 @@ pub struct HbcContainer {
     pub cjs_module_entries: Vec<PairTableEntry>,
     pub function_source_entries: Vec<PairTableEntry>,
     function_bodies: Vec<FunctionBody>,
-}
-
-#[derive(Debug, Error, Clone, PartialEq, Eq)]
-/// Error returned when parsing a Hermes bytecode container.
-pub enum HbcParseError {
-    #[error("input too short: expected at least {expected} bytes, got {actual}")]
-    InputTooShort { expected: usize, actual: usize },
-    #[error("invalid magic: expected 0x{expected:016x}, got 0x{actual:016x}")]
-    InvalidMagic { expected: u64, actual: u64 },
-    #[error("declared file length {declared} exceeds actual input length {actual}")]
-    FileLengthOutOfRange { declared: usize, actual: usize },
-    #[error("function header table exceeds input bounds")]
-    FunctionHeaderTableOutOfRange,
-    #[error("large function header exceeds input bounds")]
-    LargeFunctionHeaderOutOfRange,
-    #[error("computed section range exceeds input bounds")]
-    SectionOutOfRange,
-    #[error("spec references unsupported section {section}")]
-    UnsupportedSectionInSpec { section: String },
-    #[error("spec does not provide a usable entry size for {table}")]
-    UnsupportedTableEntryLayout { table: String },
-    #[error("function body range exceeds input bounds")]
-    FunctionBodyOutOfRange,
-    #[error("function info range exceeds input bounds")]
-    FunctionInfoOutOfRange,
 }
 
 /// Parses a Hermes container using Mercury's built-in layout rules.

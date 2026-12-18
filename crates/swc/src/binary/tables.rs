@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use crate::binary::parse::HbcParseError;
+use crate::binary::error::HbcParseError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 /// Run-length encoded entry in the Hermes string-kind table.

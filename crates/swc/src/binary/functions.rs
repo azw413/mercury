@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use crate::binary::parse::HbcParseError;
+use crate::binary::error::HbcParseError;
 
 const SMALL_FUNCTION_HEADER_SIZE: usize = 16;
 const SMALL_FUNCTION_HEADER_SIZE_V98: usize = 12;

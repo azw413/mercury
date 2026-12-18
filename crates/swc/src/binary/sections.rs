@@ -1,8 +1,8 @@
 use std::ops::Range;
 
+use crate::binary::error::HbcParseError;
 use crate::binary::functions::small_function_header_size;
 use crate::binary::header::{FILE_HEADER_SIZE, HbcVersionedFileHeader};
-use crate::binary::parse::HbcParseError;
 use crate::spec::{ContainerSpec, RawTableSpec};
 const BYTECODE_ALIGNMENT: usize = 4;
 

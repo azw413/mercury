@@ -1,4 +1,4 @@
-use crate::binary::parse::HbcParseError;
+use crate::binary::error::HbcParseError;
 
 pub const HERMES_MAGIC: u64 = 0x1F19_03C1_03BC_1FC6;
 pub const FILE_HEADER_SIZE: usize = 128;
