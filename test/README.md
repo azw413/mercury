@@ -45,11 +45,13 @@ HERMES_DEC_ROOT=/absolute/path/to/hermes-dec \
 The external checks were verified against hermes-dec commit
 `04f1a69a733135a9da632030c2403ea36a44387e`.
 
-`amazon.hbc` provides a larger container-parsing fixture. `hex.hbc` now covers
-compact version-96 header parsing and byte-equal header writing; the small-file
-layout detection bug was fixed during SWC integration. The former `/tmp/hex.semantic.current.txt` dependency has
-been replaced by the committed Box2D CLI round-trip test and focused assembler
-regressions.
+Large-container parser coverage is generated in memory by the binary parser
+tests, including mass overflowed function headers, exception metadata, overflow
+strings, regex entries, and nonempty CommonJS and function-source tables.
+`hex.hbc` now covers compact version-96 header parsing and byte-equal header
+writing; the small-file layout detection bug was fixed during SWC integration.
+The former `/tmp/hex.semantic.current.txt` dependency has been replaced by the
+committed Box2D CLI round-trip test and focused assembler regressions.
 
 The SWC module adds self-contained source/AST and bytecode tests plus optional
 execution tests requiring matching Hermes compilers and runtimes. See

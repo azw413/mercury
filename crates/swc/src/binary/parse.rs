@@ -203,8 +203,14 @@ mod tests {
     };
     use crate::binary::header::HERMES_MAGIC;
     use crate::binary::tables::StringKind;
+    use crate::binary::{
+        DecodedInstruction, ExceptionHandlerEntry, MinimalFunction, MinimalModule,
+        build_minimal_module, write_file_header, write_pair_table_entries,
+        write_small_function_header_for_version,
+    };
     use crate::ir::RawOperand;
     use crate::spec::HermesSpec;
+    use sha1::{Digest, Sha1};
     use std::fs;
     use std::path::PathBuf;
 
@@ -218,27 +224,138 @@ mod tests {
         fs::read(&path).unwrap_or_else(|err| panic!("failed to read {}: {err}", path.display()))
     }
 
-    fn workspace_fixture(name: &str) -> Option<Vec<u8>> {
-        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let packaged = manifest.join("tests/fixtures").join(name);
-        let path = if packaged.exists() {
-            packaged
-        } else {
-            manifest
-                .parent()
-                .expect("crates directory")
-                .parent()
-                .expect("workspace root")
-                .join("test")
-                .join(name)
-        };
-        if !path.exists() {
-            return None;
+    fn synthetic_body() -> Vec<DecodedInstruction> {
+        vec![
+            DecodedInstruction {
+                offset: 0,
+                opcode: 113,
+                name: "LoadConstUndefined".into(),
+                operands: vec![DecodedOperand::U8(0)],
+                size: 2,
+            },
+            DecodedInstruction {
+                offset: 2,
+                opcode: 86,
+                name: "Ret".into(),
+                operands: vec![DecodedOperand::U8(0)],
+                size: 2,
+            },
+        ]
+    }
+
+    fn synthetic_scale_module(function_count: usize) -> MinimalModule {
+        let functions = (0..function_count)
+            .map(|index| MinimalFunction {
+                trailing_tables: Vec::new(),
+                name: format!("f{index}"),
+                param_count: 128,
+                frame_size: 129,
+                environment_size: (index % 2) as u32,
+                prohibit_invoke: 2,
+                strict_mode: index % 5 == 0,
+                exception_handlers: if index % 3 == 0 {
+                    vec![ExceptionHandlerEntry {
+                        start: 0,
+                        end: 2,
+                        target: 2,
+                    }]
+                } else {
+                    Vec::new()
+                },
+                instructions: synthetic_body(),
+            })
+            .collect();
+
+        MinimalModule {
+            version: 96,
+            global_code_index: 0,
+            strings: (0..24)
+                .map(|index| format!("{}{index}", "x".repeat(300)).into())
+                .collect(),
+            string_kinds: Vec::new(),
+            literal_value_buffer: vec![0xA5; 257],
+            object_key_buffer: vec![0x5A; 129],
+            object_value_buffer: vec![0x33; 67],
+            object_shape_table: Vec::new(),
+            reg_exps: (0..16).map(|index| vec![index as u8; index + 1]).collect(),
+            num_string_switch_imms: 0,
+            functions,
         }
-        Some(
-            fs::read(&path)
-                .unwrap_or_else(|err| panic!("failed to read {}: {err}", path.display())),
-        )
+    }
+
+    fn synthetic_small_module(function_count: usize) -> MinimalModule {
+        MinimalModule {
+            version: 96,
+            global_code_index: 0,
+            strings: Vec::new(),
+            string_kinds: Vec::new(),
+            literal_value_buffer: Vec::new(),
+            object_key_buffer: Vec::new(),
+            object_value_buffer: Vec::new(),
+            object_shape_table: Vec::new(),
+            reg_exps: Vec::new(),
+            num_string_switch_imms: 0,
+            functions: (0..function_count)
+                .map(|index| MinimalFunction {
+                    trailing_tables: Vec::new(),
+                    name: format!("small{index}"),
+                    param_count: 1,
+                    frame_size: 3,
+                    environment_size: 0,
+                    prohibit_invoke: 2,
+                    strict_mode: false,
+                    exception_handlers: Vec::new(),
+                    instructions: synthetic_body(),
+                })
+                .collect(),
+        }
+    }
+
+    fn refresh_footer(bytes: &mut [u8]) {
+        const FOOTER_SIZE: usize = 20;
+        let footer_start = bytes.len() - FOOTER_SIZE;
+        let (body, footer) = bytes.split_at_mut(footer_start);
+        let digest = Sha1::digest(body);
+        footer.copy_from_slice(&digest);
+    }
+
+    fn insert_pair_tables(
+        bytes: &[u8],
+        cjs_entries: &[PairTableEntry],
+        function_source_entries: &[PairTableEntry],
+    ) -> Vec<u8> {
+        let spec = load_generated_spec("hbc96.json");
+        let parsed = parse_hbc_container_with_spec(bytes, &spec.container)
+            .expect("base synthetic container should parse");
+        let insertion = [
+            write_pair_table_entries(cjs_entries),
+            write_pair_table_entries(function_source_entries),
+        ]
+        .concat();
+        let insertion_len = insertion.len();
+        let insertion_point = parsed.section_boundaries.function_bodies_start;
+
+        let mut edited = bytes.to_vec();
+        edited.splice(insertion_point..insertion_point, insertion);
+
+        for (index, original_header) in parsed.function_headers.iter().enumerate() {
+            assert!(!original_header.overflowed_from_small_header);
+            assert!(original_header.info_offset == 0);
+            let mut shifted_header = original_header.clone();
+            shifted_header.offset += insertion_len as u32;
+            let header_start = FILE_HEADER_SIZE + index * small_function_header_size(96);
+            let encoded = write_small_function_header_for_version(&shifted_header, 96);
+            edited[header_start..header_start + encoded.len()].copy_from_slice(&encoded);
+        }
+
+        let mut header = parsed.header.clone();
+        header.cjs_module_count = cjs_entries.len() as u32;
+        header.function_source_count = function_source_entries.len() as u32;
+        header.file_length = edited.len() as u32;
+        header.debug_info_offset += insertion_len as u32;
+        edited[..FILE_HEADER_SIZE].copy_from_slice(&write_file_header(&header));
+        refresh_footer(&mut edited);
+        edited
     }
 
     #[test]
@@ -406,74 +523,133 @@ mod tests {
     }
 
     #[test]
-    fn parses_large_amazon_fixture_header_and_function_table_when_present() {
-        let Some(bytes) = workspace_fixture("amazon.hbc") else {
-            return;
-        };
+    fn parses_synthetic_large_container_with_mass_overflowed_functions() {
+        const FUNCTION_COUNT: usize = 4096;
 
         let spec = load_generated_spec("hbc96.json");
+        let module = synthetic_scale_module(FUNCTION_COUNT);
+        let bytes = build_minimal_module(&module, &spec.bytecode)
+            .expect("synthetic large container should build");
         let parsed = parse_hbc_container_with_spec(&bytes, &spec.container)
-            .expect("amazon.hbc should parse as a container");
+            .expect("synthetic large container should parse");
+
         assert_eq!(parsed.header.version, 96);
         assert_eq!(parsed.header.file_length as usize, bytes.len());
-        assert!(parsed.header.function_count > 200_000);
-        assert_eq!(
-            parsed.function_headers.len(),
-            parsed.header.function_count as usize
-        );
-        assert_eq!(
-            parsed.function_infos.len(),
-            parsed.header.function_count as usize
-        );
-        assert_eq!(
-            parsed.cjs_module_entries.len(),
-            parsed.header.cjs_module_count as usize
-        );
-        assert_eq!(
-            parsed.function_source_entries.len(),
-            parsed.header.function_source_count as usize
-        );
+        assert_eq!(parsed.header.function_count as usize, FUNCTION_COUNT);
+        assert_eq!(parsed.function_headers.len(), FUNCTION_COUNT);
+        assert_eq!(parsed.function_infos.len(), FUNCTION_COUNT);
+        assert_eq!(parsed.header.overflow_string_count, 24);
+        assert_eq!(parsed.overflow_string_table_entries.len(), 24);
+        assert_eq!(parsed.header.reg_exp_count, 16);
+        assert_eq!(parsed.reg_exp_entries.len(), 16);
+        assert_eq!(parsed.literal_value_buffer, vec![0xA5; 257]);
+        assert_eq!(parsed.object_key_buffer, vec![0x5A; 129]);
+        assert_eq!(parsed.object_value_buffer, vec![0x33; 67]);
         assert!(
-            parsed.section_boundaries.function_bodies_start
-                > parsed.section_boundaries.function_headers.end
+            parsed
+                .function_infos
+                .iter()
+                .filter_map(|info| info.large_header_range.as_ref())
+                .any(|range| range.start > u16::MAX as usize),
+            "the fixture must exercise high bits in overflowed-header offsets"
         );
-        assert!(
-            parsed.function_headers[0].offset
-                > parsed.section_boundaries.function_headers.end as u32
-        );
-        assert!(parsed.function_headers[0].bytecode_size_in_bytes > 0);
-        assert!(parsed.function_headers[1].bytecode_size_in_bytes > 0);
-        assert!(!parsed.function_headers[0].flags.overflowed);
-        assert!(!parsed.function_headers[1].flags.overflowed);
-        assert!(parsed.function_headers[0].overflowed_from_small_header);
-        assert!(parsed.function_headers[1].overflowed_from_small_header);
-        assert!(parsed.function_infos[0].large_header_range.is_some());
-        assert!(parsed.function_infos[1].large_header_range.is_some());
 
-        let body0 = parsed
-            .function_body(0)
-            .expect("first function body should resolve");
-        assert_eq!(
-            body0.byte_range.start,
-            parsed.function_headers[0].offset as usize
-        );
-        assert_eq!(
-            body0.byte_range.len(),
-            parsed.function_headers[0].bytecode_size_in_bytes as usize
-        );
-        assert!(body0.byte_range.end <= bytes.len());
-
-        for (header, info) in parsed
+        let expected_handlers = vec![ExceptionHandlerEntry {
+            start: 0,
+            end: 2,
+            target: 2,
+        }];
+        for (index, (header, info)) in parsed
             .function_headers
             .iter()
             .zip(parsed.function_infos.iter())
-            .take(32)
+            .enumerate()
         {
+            assert!(header.overflowed_from_small_header);
+            assert!(!header.flags.overflowed);
+            assert_eq!(header.param_count, 128);
+            assert_eq!(header.frame_size, 129);
+            assert_eq!(header.environment_size, (index % 2) as u32);
+            assert_eq!(header.flags.strict_mode, index % 5 == 0);
+            assert!(info.large_header_range.is_some());
             assert_eq!(
                 header.flags.has_exception_handler,
                 !info.exception_handlers.is_empty()
             );
             assert_eq!(header.flags.has_debug_info, info.debug_offsets.is_some());
+            if index % 3 == 0 {
+                assert_eq!(info.exception_handlers, expected_handlers);
+            } else {
+                assert!(info.exception_handlers.is_empty());
+            }
+
+            let body = parsed
+                .function_body(index)
+                .expect("synthetic function body should resolve");
+            assert_eq!(body.byte_range.start, header.offset as usize);
+            assert_eq!(
+                body.byte_range.len(),
+                header.bytecode_size_in_bytes as usize
+            );
+            assert!(body.byte_range.end <= bytes.len());
+        }
+    }
+
+    #[test]
+    fn parses_synthetic_cjs_and_function_source_tables_before_function_bodies() {
+        let spec = load_generated_spec("hbc96.json");
+        let module = synthetic_small_module(8);
+        let base_bytes = build_minimal_module(&module, &spec.bytecode)
+            .expect("small synthetic container should build");
+        let base = parse_hbc_container_with_spec(&base_bytes, &spec.container)
+            .expect("small synthetic container should parse");
+        assert!(base.cjs_module_entries.is_empty());
+        assert!(base.function_source_entries.is_empty());
+
+        let cjs_entries = vec![
+            PairTableEntry {
+                first: 11,
+                second: 22,
+            },
+            PairTableEntry {
+                first: 33,
+                second: 44,
+            },
+        ];
+        let function_source_entries = vec![PairTableEntry {
+            first: 55,
+            second: 66,
+        }];
+        let insertion_len = (cjs_entries.len() + function_source_entries.len()) * 8;
+        let edited = insert_pair_tables(&base_bytes, &cjs_entries, &function_source_entries);
+        let parsed = parse_hbc_container_with_spec(&edited, &spec.container)
+            .expect("container with inserted pair tables should parse");
+
+        assert_eq!(parsed.header.file_length as usize, edited.len());
+        assert_eq!(parsed.cjs_module_entries, cjs_entries);
+        assert_eq!(parsed.function_source_entries, function_source_entries);
+        assert_eq!(
+            parsed.section_boundaries.function_bodies_start,
+            base.section_boundaries.function_bodies_start + insertion_len
+        );
+        assert_eq!(
+            parsed.header.debug_info_offset,
+            base.header.debug_info_offset + insertion_len as u32
+        );
+        for (index, header) in parsed.function_headers.iter().enumerate() {
+            assert_eq!(
+                header.offset,
+                base.function_headers[index].offset + insertion_len as u32
+            );
+            let body = parsed
+                .function_body(index)
+                .expect("shifted function body should resolve");
+            assert_eq!(body.byte_range.start, header.offset as usize);
+            assert_eq!(body.byte_range.len(), 4);
+            assert_eq!(
+                &edited[body.byte_range.clone()],
+                &base_bytes[base.function_body(index).unwrap().byte_range.clone()]
+            );
         }
     }
 
