@@ -1,6 +1,7 @@
 use crate::binary::{HbcContainer, decode_raw_module, parse_hbc_container_with_spec};
 mod buffers;
 mod closures;
+mod numeric;
 mod runtime;
 
 use closures::{FunctionExpander, mark_closure_cycles};
@@ -1308,6 +1309,9 @@ impl Lower<'_> {
         uses_arguments: bool,
         deferred_constructor_prototype: bool,
     ) -> Result<Vec<Stmt>, Error> {
+        if let Some(result) = self.numeric_instruction(f, op) {
+            return result;
+        }
         let r = |i| register(f, op, i);
         let value = match op.name.as_str() {
             "DeclareGlobalVar" => return Ok(vec![]),
@@ -2325,41 +2329,6 @@ impl Lower<'_> {
                 let _ = (r(0)?, r(1)?, uint(op, 2)?, uint(op, 3)?);
                 return Ok(vec![]);
             }
-            "CoerceThisNS" => b::call(b::id("_coerce_this"), vec![r(1)?]),
-            "Inc" => b::call(b::id("_increment"), vec![r(1)?]),
-            "Dec" => b::call(b::id("_decrement"), vec![r(1)?]),
-            "ToNumber" => b::unary(UnaryOp::Plus, r(1)?),
-            "ToNumeric" => b::call(b::id("_to_numeric"), vec![r(1)?]),
-            "ToInt32" => b::binary(BinaryOp::BitOr, r(1)?, b::number(0.0)),
-            "AddEmptyString" => b::binary(BinaryOp::Add, b::string(""), r(1)?),
-            "Add32" => b::call(b::id("_add32"), vec![r(1)?, r(2)?]),
-            "Sub32" => b::call(b::id("_sub32"), vec![r(1)?, r(2)?]),
-            "Mul32" => b::call(b::id("_mul32"), vec![r(1)?, r(2)?]),
-            "Divi32" => b::call(b::id("_divi32"), vec![r(1)?, r(2)?]),
-            "Divu32" => b::call(b::id("_divu32"), vec![r(1)?, r(2)?]),
-            "Loadi8" => b::call(b::id("_load_i8"), vec![r(1)?, r(2)?]),
-            "Loadu8" => b::call(b::id("_load_u8"), vec![r(1)?, r(2)?]),
-            "Loadi16" => b::call(b::id("_load_i16"), vec![r(1)?, r(2)?]),
-            "Loadu16" => b::call(b::id("_load_u16"), vec![r(1)?, r(2)?]),
-            "Loadi32" => b::call(b::id("_load_i32"), vec![r(1)?, r(2)?]),
-            "Loadu32" => b::call(b::id("_load_u32"), vec![r(1)?, r(2)?]),
-            "Store8" | "Store16" | "Store32" => {
-                let helper = match op.name.as_str() {
-                    "Store8" => "_store8",
-                    "Store16" => "_store16",
-                    "Store32" => "_store32",
-                    _ => unreachable!(),
-                };
-                return Ok(vec![b::expr(b::call(
-                    b::id(helper),
-                    vec![r(0)?, r(1)?, r(2)?],
-                ))]);
-            }
-            name if binary_op(name).is_some() => b::binary(binary_op(name).unwrap(), r(1)?, r(2)?),
-            "Not" => b::unary(UnaryOp::Bang, r(1)?),
-            "Negate" => b::unary(UnaryOp::Minus, r(1)?),
-            "BitNot" => b::unary(UnaryOp::Tilde, r(1)?),
-            "TypeOf" => b::unary(UnaryOp::TypeOf, r(1)?),
             "Debugger" => {
                 return Ok(vec![Stmt::Debugger(DebuggerStmt { span: DUMMY_SP })]);
             }
