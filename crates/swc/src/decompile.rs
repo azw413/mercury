@@ -3,7 +3,7 @@ use crate::ir::{RawFunction, RawInstruction, RawModule, RawOperand};
 use crate::spec_builtin as mercury_spec_builtin;
 use crate::{Error, SwcModule, ast_builder as b, cfg, literal};
 use num_bigint::BigInt;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use swc_core::{
     atoms::Wtf8Atom,
     common::{DUMMY_SP, FileName, SourceMap, SyntaxContext, sync::Lrc},
@@ -573,7 +573,7 @@ pub fn decompile(bytes: &[u8]) -> Result<SwcModule, Error> {
         .flatten()
         .filter(|target| !inlineable[**target])
         .copied()
-        .collect::<HashSet<_>>();
+        .collect::<BTreeSet<_>>();
     if !needed_factories.is_empty() {
         wrapper_body.push(b::var("_make", Some(b::array(vec![]))));
     }

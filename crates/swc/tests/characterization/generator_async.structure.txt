@@ -1,0 +1,36 @@
+version=96
+byte_length=316
+sha1=99ad4091d6bcae74cf1bf005c6a8902aacbb7837
+function_count=3
+string_count=3
+overflow_string_count=0
+literal_value_buffer_size=0
+object_key_buffer_size=0
+object_value_buffer_size=0
+function index=0 offset=224 bytecode_size=9 params=1 frame=4 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=3
+  instruction_stream_sha1=6127d0c995579c77270721c8ea53c6ee9948c5d4
+  0000: 76 LoadConstUndefined [U8(1)]
+  0002: 68 CreateAsyncClosure [U8(0), U8(1), U16(2)]
+  0007: 5c Ret [U8(0)]
+  opcode_histogram=CreateAsyncClosure:1,LoadConstUndefined:1,Ret:1
+function index=1 offset=233 bytecode_size=11 params=1 frame=6 env=0 prohibit_invoke=1 strict=false exceptions=0
+  instruction_count=6
+  instruction_stream_sha1=387dff956d841a67afa95c921167b05b48d4c0eb
+  0000: 86 StartGenerator []
+  0001: 87 ResumeGenerator [U8(0), U8(1)]
+  0004: 76 LoadConstUndefined [U8(2)]
+  0006: 96 SaveGenerator [I8(0)]
+  0008: 5c Ret [U8(2)]
+  000a: 88 CompleteGenerator []
+  opcode_histogram=CompleteGenerator:1,LoadConstUndefined:1,ResumeGenerator:1,Ret:1,SaveGenerator:1,StartGenerator:1
+function index=2 offset=244 bytecode_size=21 params=1 frame=12 env=0 prohibit_invoke=1 strict=false exceptions=0
+  instruction_count=6
+  instruction_stream_sha1=8d6634107491c1ccebd5c08f805f836118348879
+  0000: 83 ReifyArguments [U8(2)]
+  0002: 76 LoadConstUndefined [U8(1)]
+  0004: 66 CreateGeneratorClosure [U8(0), U8(1), U16(1)]
+  0009: 5b GetBuiltinClosure [U8(3), U8(52)]
+  000c: 55 Call4 [U8(0), U8(3), U8(1), U8(0), U8(1), U8(2)]
+  0013: 5c Ret [U8(0)]
+  opcode_histogram=Call4:1,CreateGeneratorClosure:1,GetBuiltinClosure:1,LoadConstUndefined:1,ReifyArguments:1,Ret:1

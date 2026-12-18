@@ -1,0 +1,63 @@
+version=98
+byte_length=556
+sha1=919d4abda14ff39e8184c9bad204e7a03c7cd9d2
+function_count=2
+string_count=13
+overflow_string_count=0
+literal_value_buffer_size=0
+object_key_buffer_size=0
+object_value_buffer_size=0
+function index=0 offset=288 bytecode_size=62 params=1 frame=15 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=16
+  instruction_stream_sha1=bb3bcda5af05ee85496bbe10c3200ac0e43e0a1f
+  0000: 41 CreateTopLevelEnvironment [U8(0), U32(0)]
+  0006: 43 DeclareGlobalVar [U32(0)]
+  000b: 84 CreateClosure [U8(1), U8(0), U16(1)]
+  0010: 3d GetGlobalObject [U8(2)]
+  0012: 4a PutByIdLoose [U8(2), U8(1), U8(0), U16(0)]
+  0018: 3d GetGlobalObject [U8(1)]
+  001a: 48 TryGetById [U8(1), U8(1), U8(1), U16(1)]
+  0020: 93 LoadConstUndefined [U8(2)]
+  0022: 3d GetGlobalObject [U8(3)]
+  0024: 48 TryGetById [U8(3), U8(3), U8(2), U16(0)]
+  002a: 93 LoadConstUndefined [U8(4)]
+  002c: 90 LoadConstString [U8(5), U16(2)]
+  0030: 6e Call2 [U8(3), U8(3), U8(4), U8(5)]
+  0035: 6e Call2 [U8(1), U8(1), U8(2), U8(3)]
+  003a: 93 LoadConstUndefined [U8(1)]
+  003c: 76 Ret [U8(1)]
+  opcode_histogram=Call2:2,CreateClosure:1,CreateTopLevelEnvironment:1,DeclareGlobalVar:1,GetGlobalObject:3,LoadConstString:1,LoadConstUndefined:3,PutByIdLoose:1,Ret:1,TryGetById:2
+function index=1 offset=352 bytecode_size=88 params=2 frame=3 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=29
+  instruction_stream_sha1=6e291ada5aa6e14fb64e18ea0984c1af1f38bc42
+  0000: 40 CreateFunctionEnvironment [U8(0), U8(0)]
+  0003: 93 LoadConstUndefined [U8(1)]
+  0005: 89 LoadParam [U8(2), U8(1)]
+  0008: a7 StringSwitchImm [U8(2), U32(0), U32(80), I32(68), U32(10)]
+  001a: 8b LoadConstUInt8 [U8(2), U8(1)]
+  001d: 76 Ret [U8(2)]
+  001f: 8b LoadConstUInt8 [U8(2), U8(2)]
+  0022: 76 Ret [U8(2)]
+  0024: 8b LoadConstUInt8 [U8(2), U8(3)]
+  0027: 76 Ret [U8(2)]
+  0029: 8b LoadConstUInt8 [U8(2), U8(4)]
+  002c: 76 Ret [U8(2)]
+  002e: 8b LoadConstUInt8 [U8(2), U8(5)]
+  0031: 76 Ret [U8(2)]
+  0033: 8b LoadConstUInt8 [U8(2), U8(6)]
+  0036: 76 Ret [U8(2)]
+  0038: 8b LoadConstUInt8 [U8(2), U8(7)]
+  003b: 76 Ret [U8(2)]
+  003d: 8b LoadConstUInt8 [U8(2), U8(8)]
+  0040: 76 Ret [U8(2)]
+  0042: 8b LoadConstUInt8 [U8(2), U8(9)]
+  0045: 76 Ret [U8(2)]
+  0047: 8b LoadConstUInt8 [U8(2), U8(10)]
+  004a: 76 Ret [U8(2)]
+  004c: 8b LoadConstUInt8 [U8(2), U8(1)]
+  004f: 12 Negate [U8(2), U8(2)]
+  0052: 76 Ret [U8(2)]
+  0054: 93 LoadConstUndefined [U8(2)]
+  0056: 76 Ret [U8(2)]
+  opcode_histogram=CreateFunctionEnvironment:1,LoadConstUInt8:11,LoadConstUndefined:2,LoadParam:1,Negate:1,Ret:12,StringSwitchImm:1
+  string_switch_table offset=8 global_index=0 cases=[RawStringSwitchCase { string_id: 3, displacement: 18 }, RawStringSwitchCase { string_id: 2, displacement: 23 }, RawStringSwitchCase { string_id: 4, displacement: 28 }, RawStringSwitchCase { string_id: 5, displacement: 33 }, RawStringSwitchCase { string_id: 6, displacement: 38 }, RawStringSwitchCase { string_id: 7, displacement: 43 }, RawStringSwitchCase { string_id: 8, displacement: 48 }, RawStringSwitchCase { string_id: 9, displacement: 53 }, RawStringSwitchCase { string_id: 10, displacement: 58 }, RawStringSwitchCase { string_id: 11, displacement: 63 }]

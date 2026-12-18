@@ -1,0 +1,114 @@
+version=96
+byte_length=624
+sha1=04eb4c9d289a8caee9d0b3b3eb267166ada2b352
+function_count=3
+string_count=6
+overflow_string_count=0
+literal_value_buffer_size=0
+object_key_buffer_size=0
+object_value_buffer_size=0
+function index=0 offset=248 bytecode_size=57 params=1 frame=14 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=16
+  instruction_stream_sha1=c90c5043fbbda603ffed5134368c7a1b4cc85787
+  0000: 32 CreateEnvironment [U8(0)]
+  0002: 34 DeclareGlobalVar [U32(0)]
+  0007: 64 CreateClosure [U8(1), U8(0), U16(1)]
+  000c: 30 GetGlobalObject [U8(2)]
+  000e: 3b PutById [U8(2), U8(1), U8(1), U16(0)]
+  0014: 30 GetGlobalObject [U8(1)]
+  0016: 39 TryGetById [U8(1), U8(1), U8(2), U16(1)]
+  001c: 76 LoadConstUndefined [U8(2)]
+  001e: 30 GetGlobalObject [U8(3)]
+  0020: 39 TryGetById [U8(3), U8(3), U8(3), U16(0)]
+  0026: 76 LoadConstUndefined [U8(4)]
+  0028: 6e LoadConstUInt8 [U8(5), U8(1)]
+  002b: 53 Call2 [U8(3), U8(3), U8(4), U8(5)]
+  0030: 53 Call2 [U8(1), U8(1), U8(2), U8(3)]
+  0035: 76 LoadConstUndefined [U8(1)]
+  0037: 5c Ret [U8(1)]
+  opcode_histogram=Call2:2,CreateClosure:1,CreateEnvironment:1,DeclareGlobalVar:1,GetGlobalObject:3,LoadConstUInt8:1,LoadConstUndefined:3,PutById:1,Ret:1,TryGetById:2
+function index=1 offset=305 bytecode_size=211 params=2 frame=16 env=1 prohibit_invoke=2 strict=false exceptions=1
+  instruction_count=63
+  instruction_stream_sha1=624cef2e41f493c8656e9aef19027d001a05e4a4
+  0000: 32 CreateEnvironment [U8(0)]
+  0002: 76 LoadConstUndefined [U8(1)]
+  0004: 76 LoadConstUndefined [U8(2)]
+  0006: 75 LoadConstEmpty [U8(3)]
+  0008: 2a StoreToEnvironment [U8(0), U8(0), U8(3)]
+  000c: 6c LoadParam [U8(1), U8(1)]
+  000f: 64 CreateClosure [U8(3), U8(0), U16(2)]
+  0014: 08 Mov [U8(2), U8(3)]
+  0017: 08 Mov [U8(3), U8(1)]
+  001a: 2a StoreToEnvironment [U8(0), U8(0), U8(3)]
+  001e: 33 CreateInnerEnvironment [U8(3), U8(0), U32(0)]
+  0025: 75 LoadConstEmpty [U8(4)]
+  0027: 7a LoadConstZero [U8(4)]
+  0029: 08 Mov [U8(5), U8(4)]
+  002c: 60 ThrowIfEmpty [U8(5), U8(5)]
+  002f: 6e LoadConstUInt8 [U8(6), U8(3)]
+  0032: 12 Less [U8(5), U8(5), U8(6)]
+  0036: 92 JmpFalse [I8(71), U8(5)]
+  0039: 08 Mov [U8(5), U8(2)]
+  003c: 76 LoadConstUndefined [U8(6)]
+  003e: 08 Mov [U8(7), U8(4)]
+  0041: 60 ThrowIfEmpty [U8(7), U8(7)]
+  0044: 53 Call2 [U8(5), U8(5), U8(6), U8(7)]
+  0049: 2e LoadFromEnvironment [U8(6), U8(0), U8(0)]
+  004d: 60 ThrowIfEmpty [U8(6), U8(6)]
+  0050: 2a StoreToEnvironment [U8(0), U8(0), U8(5)]
+  0054: 33 CreateInnerEnvironment [U8(5), U8(0), U32(1)]
+  005b: 2e LoadFromEnvironment [U8(6), U8(3), U8(0)]
+  005f: 2a StoreToEnvironment [U8(5), U8(0), U8(6)]
+  0063: 08 Mov [U8(3), U8(5)]
+  0066: 08 Mov [U8(5), U8(4)]
+  0069: 60 ThrowIfEmpty [U8(5), U8(5)]
+  006c: 7e ToNumeric [U8(5), U8(5)]
+  006f: 25 Inc [U8(6), U8(5)]
+  0072: 08 Mov [U8(7), U8(4)]
+  0075: 60 ThrowIfEmpty [U8(7), U8(7)]
+  0078: 08 Mov [U8(4), U8(6)]
+  007b: 8e Jmp [I8(-82)]
+  007d: 8e Jmp [I8(35)]
+  007f: 5d Catch [U8(3)]
+  0081: 33 CreateInnerEnvironment [U8(4), U8(0), U32(0)]
+  0088: 75 LoadConstEmpty [U8(5)]
+  008a: 08 Mov [U8(5), U8(3)]
+  008d: 6e LoadConstUInt8 [U8(6), U8(1)]
+  0090: 0a Negate [U8(6), U8(6)]
+  0093: 2e LoadFromEnvironment [U8(7), U8(0), U8(0)]
+  0097: 60 ThrowIfEmpty [U8(7), U8(7)]
+  009a: 2a StoreToEnvironment [U8(0), U8(0), U8(6)]
+  009e: 8e Jmp [I8(2)]
+  00a0: 03 NewObject [U8(3)]
+  00a2: 73 LoadConstString [U8(4), U16(2)]
+  00a6: 2e LoadFromEnvironment [U8(5), U8(0), U8(0)]
+  00aa: 60 ThrowIfEmpty [U8(5), U8(5)]
+  00ad: 46 PutOwnByVal [U8(3), U8(5), U8(4), U8(1)]
+  00b2: 73 LoadConstString [U8(4), U16(3)]
+  00b6: 07 NewArray [U8(5), U16(2)]
+  00ba: 2e LoadFromEnvironment [U8(6), U8(0), U8(0)]
+  00be: 60 ThrowIfEmpty [U8(6), U8(6)]
+  00c1: 44 PutOwnByIndex [U8(5), U8(6), U8(0)]
+  00c5: 6e LoadConstUInt8 [U8(6), U8(2)]
+  00c8: 44 PutOwnByIndex [U8(5), U8(6), U8(1)]
+  00cc: 46 PutOwnByVal [U8(3), U8(5), U8(4), U8(1)]
+  00d1: 5c Ret [U8(3)]
+  opcode_histogram=Call2:1,Catch:1,CreateClosure:1,CreateEnvironment:1,CreateInnerEnvironment:3,Inc:1,Jmp:3,JmpFalse:1,Less:1,LoadConstEmpty:3,LoadConstString:2,LoadConstUInt8:3,LoadConstUndefined:3,LoadConstZero:1,LoadFromEnvironment:5,LoadParam:1,Mov:10,Negate:1,NewArray:1,NewObject:1,PutOwnByIndex:2,PutOwnByVal:2,Ret:1,StoreToEnvironment:5,ThrowIfEmpty:8,ToNumeric:1
+  exception start=30 end=125 target=127
+function index=2 offset=516 bytecode_size=41 params=2 frame=5 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=13
+  instruction_stream_sha1=55b1645adbb1a49dbd8ed0e0351224a6277305a6
+  0000: 32 CreateEnvironment [U8(0)]
+  0002: 76 LoadConstUndefined [U8(1)]
+  0004: 29 GetEnvironment [U8(2), U8(0)]
+  0007: 6c LoadParam [U8(1), U8(1)]
+  000a: 2e LoadFromEnvironment [U8(3), U8(2), U8(0)]
+  000e: 60 ThrowIfEmpty [U8(3), U8(3)]
+  0011: 16 Add [U8(3), U8(3), U8(1)]
+  0015: 2e LoadFromEnvironment [U8(4), U8(2), U8(0)]
+  0019: 60 ThrowIfEmpty [U8(4), U8(4)]
+  001c: 2a StoreToEnvironment [U8(2), U8(0), U8(3)]
+  0020: 2e LoadFromEnvironment [U8(3), U8(2), U8(0)]
+  0024: 60 ThrowIfEmpty [U8(3), U8(3)]
+  0027: 5c Ret [U8(3)]
+  opcode_histogram=Add:1,CreateEnvironment:1,GetEnvironment:1,LoadConstUndefined:1,LoadFromEnvironment:3,LoadParam:1,Ret:1,StoreToEnvironment:1,ThrowIfEmpty:3

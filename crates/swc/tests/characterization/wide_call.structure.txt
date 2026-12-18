@@ -1,0 +1,17 @@
+version=96
+byte_length=3200
+sha1=7b4a13dea0d7f2bdebe7d62cfa25b124a6238875
+function_count=2
+string_count=3
+overflow_string_count=0
+literal_value_buffer_size=0
+object_key_buffer_size=0
+object_value_buffer_size=0
+function index=0 offset=200 bytecode_size=2943 params=1 frame=18 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=800
+  instruction_stream_sha1=e99fc53475fd359e7bc0c7d771a97fb3204014a5
+  opcode_histogram=Call2:1,CallBuiltin:1,CreateClosure:1,CreateEnvironment:1,DeclareGlobalVar:1,GetGlobalObject:3,Inc:260,LoadConstInt:5,LoadConstUInt8:255,LoadConstUndefined:3,LoadConstZero:1,Mov:3,NewArray:1,PutById:1,PutOwnByVal:260,Ret:1,TryGetById:2
+function index=1 offset=3143 bytecode_size=6 params=1 frame=2 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=3
+  instruction_stream_sha1=356871d8aac985837194687543d4d5f1b37f437d
+  opcode_histogram=CreateEnvironment:1,LoadConstZero:1,Ret:1

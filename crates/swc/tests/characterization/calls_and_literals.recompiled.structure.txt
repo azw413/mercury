@@ -1,0 +1,25 @@
+version=96
+byte_length=1816
+sha1=018922130ae88007125ed28e8775a892dfef61bf
+function_count=4
+string_count=19
+overflow_string_count=0
+literal_value_buffer_size=0
+object_key_buffer_size=0
+object_value_buffer_size=0
+function index=0 offset=496 bytecode_size=61 params=1 frame=16 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=16
+  instruction_stream_sha1=50c58313f997e30c8df5d78200b327299d4b1b49
+  opcode_histogram=Call4:1,CreateClosure:1,CreateEnvironment:1,DeclareGlobalVar:3,GetByIdShort:4,LoadConstUndefined:2,LoadThisNS:3,Ret:1
+function index=1 offset=557 bytecode_size=51 params=4 frame=16 env=3 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=14
+  instruction_stream_sha1=da42fd18aca7e3858d689318cd777612f10153e9
+  opcode_histogram=Call4:1,CreateClosure:1,CreateEnvironment:1,LoadConstUndefined:1,LoadFromEnvironment:2,LoadParam:3,NewArray:1,Ret:1,StoreToEnvironment:3
+function index=2 offset=608 bytecode_size=929 params=1 frame=48 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=271
+  instruction_stream_sha1=6b6d747cf6c1de8d74b31b856a5973c14d619dd7
+  opcode_histogram=Add:4,Call4:7,Construct:4,CreateClosure:1,CreateEnvironment:1,CreateThis:4,GetByIdShort:14,GetEnvironment:1,IsIn:4,JmpFalse:4,LoadConstString:14,LoadConstTrue:15,LoadConstUInt8:15,LoadConstUndefined:41,LoadConstZero:6,LoadFromEnvironment:17,Mov:65,NewArray:3,NewObject:6,Not:4,PutById:23,PutOwnByIndex:9,Ret:1,SelectObject:4,Throw:4
+function index=3 offset=1537 bytecode_size=229 params=9 frame=25 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=85
+  instruction_stream_sha1=554ff82e40144854f10caccf39850db74284bd60
+  opcode_histogram=Add:7,CreateEnvironment:1,GetByVal:8,GetEnvironment:1,LoadConstUInt8:7,LoadConstUndefined:30,LoadConstZero:10,LoadParam:8,Mov:9,NewArray:1,PutOwnByIndex:1,ReifyArguments:1,Ret:1

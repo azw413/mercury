@@ -1,0 +1,30 @@
+version=98
+byte_length=1328
+sha1=ff3118e759a16665845f223fd7697fa779ab61c7
+function_count=5
+string_count=19
+overflow_string_count=0
+literal_value_buffer_size=0
+object_key_buffer_size=0
+object_value_buffer_size=0
+function index=0 offset=412 bytecode_size=42 params=1 frame=15 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=11
+  instruction_stream_sha1=380eae4db8de2b689e7d174ab38c7863f4a4b9fb
+  opcode_histogram=Call3:1,CreateClosure:1,CreateTopLevelEnvironment:1,DeclareGlobalVar:1,GetByIdShort:2,LoadConstUndefined:2,LoadThisNS:2,Ret:1
+function index=1 offset=454 bytecode_size=69 params=3 frame=18 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=19
+  instruction_stream_sha1=593836e6409e5cc4944907e3fa47163a69bcbd38
+  opcode_histogram=Call4:1,CreateClosure:2,CreateFunctionEnvironment:1,LoadConstUInt8:1,LoadConstUndefined:2,LoadFromEnvironment:2,LoadParam:2,Mov:2,NewArray:2,PutByValLoose:1,Ret:1,StoreToEnvironment:2
+function index=2 offset=523 bytecode_size=20 params=2 frame=3 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=6
+  instruction_stream_sha1=f1330a635a01573ec8d34411cd18bf8ab16dc42e
+  opcode_histogram=CreateClosure:1,CreateFunctionEnvironment:1,GetParentEnvironment:1,LoadParam:1,Ret:1,StoreToEnvironment:1
+function index=3 offset=543 bytecode_size=270 params=1 frame=31 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=84
+  instruction_stream_sha1=cc6910e39778fa83dcd1e7eb6aa2e8847c1e8803
+  opcode_histogram=Add:4,Call2:3,Construct:2,CreateFunctionEnvironment:1,CreateThisForNew:2,DefineOwnInDenseArray:1,GetByIdShort:4,GetByVal:1,GetParentEnvironment:1,IsIn:2,JmpFalse:2,LoadConstNull:1,LoadConstString:9,LoadConstUInt8:1,LoadConstUndefined:21,LoadConstZero:4,LoadFromEnvironment:6,Mov:10,NewArray:1,Not:2,PutByIdLoose:1,Ret:1,SelectObject:2,Throw:2
+function index=4 offset=816 bytecode_size=394 params=2 frame=10 env=0 prohibit_invoke=2 strict=false exceptions=0
+  instruction_count=118
+  instruction_stream_sha1=51a0dc6f5c09201241a3c9a231142b01da9c6b8f
+  opcode_histogram=CreateFunctionEnvironment:1,DefineOwnInDenseArray:1,GetByVal:1,GetParentEnvironment:1,Jmp:10,JmpFalseLong:1,JmpLong:3,JmpTrueLong:13,LoadConstTrue:1,LoadConstUInt8:34,LoadConstUndefined:10,LoadConstZero:5,LoadFromEnvironment:1,LoadParam:1,Mov:5,Negate:1,NewArray:1,ReifyArgumentsLoose:1,Ret:13,StrictEq:13,StringSwitchImm:1
+  string_switch_table offset=242 global_index=0 cases=[RawStringSwitchCase { string_id: 8, displacement: 18 }, RawStringSwitchCase { string_id: 7, displacement: 23 }, RawStringSwitchCase { string_id: 9, displacement: 28 }, RawStringSwitchCase { string_id: 10, displacement: 33 }, RawStringSwitchCase { string_id: 11, displacement: 38 }, RawStringSwitchCase { string_id: 12, displacement: 43 }, RawStringSwitchCase { string_id: 13, displacement: 48 }, RawStringSwitchCase { string_id: 14, displacement: 53 }, RawStringSwitchCase { string_id: 15, displacement: 58 }, RawStringSwitchCase { string_id: 16, displacement: 63 }]
