@@ -156,3 +156,25 @@ pub(super) fn lower_throw(
         value: lower_typed_value(operand, operand_spec),
     }))
 }
+
+pub(super) fn lower_control_instruction(
+    raw: &RawInstruction,
+    operand_specs: &[InstructionOperandSpec],
+) -> Result<Option<SemanticOp>, LoweringError> {
+    if let Some(op) = lower_branch(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_catch(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_switch_imm(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_throw(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_return(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    Ok(None)
+}

@@ -236,3 +236,37 @@ pub(super) fn lower_declare_global(
     })?;
     Ok(Some(SemanticOp::DeclareGlobalVar { name }))
 }
+
+pub(super) fn lower_value_instruction(
+    raw: &RawInstruction,
+    operand_specs: &[InstructionOperandSpec],
+) -> Result<Option<SemanticOp>, LoweringError> {
+    if let Some(op) = lower_get_global_object(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_get_new_target(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_load_param(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_load_immediate(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_create_reg_exp(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_load_this_ns(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_move(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_string_load(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_declare_global(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    Ok(None)
+}

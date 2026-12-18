@@ -275,3 +275,40 @@ pub(super) fn lower_delete_property_by_value(
         key: lower_typed_value(&raw.operands[2], &operand_specs[2]),
     }))
 }
+
+pub(super) fn lower_property_instruction(
+    raw: &RawInstruction,
+    operand_specs: &[InstructionOperandSpec],
+) -> Result<Option<SemanticOp>, LoweringError> {
+    if let Some(op) = lower_property_get(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_property_get_by_value(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_property_put(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_property_put_by_value(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_property_put_own_by_value(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_property_put_own_getter_setter_by_value(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_property_define(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_property_put_index(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_delete_property_by_id(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_delete_property_by_value(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    Ok(None)
+}

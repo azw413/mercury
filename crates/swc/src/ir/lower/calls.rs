@@ -123,3 +123,22 @@ pub(super) fn lower_direct_eval(
         argument: lower_typed_value(&raw.operands[2], &operand_specs[2]),
     }))
 }
+
+pub(super) fn lower_call_instruction(
+    raw: &RawInstruction,
+    operand_specs: &[InstructionOperandSpec],
+) -> Result<Option<SemanticOp>, LoweringError> {
+    if let Some(op) = lower_call_builtin(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_construct(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_call(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_direct_eval(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    Ok(None)
+}

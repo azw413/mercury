@@ -104,3 +104,19 @@ pub(super) fn lower_increment(
 
     Ok(Some(SemanticOp::Increment { dst, src }))
 }
+
+pub(super) fn lower_arithmetic_instruction(
+    raw: &RawInstruction,
+    operand_specs: &[InstructionOperandSpec],
+) -> Result<Option<SemanticOp>, LoweringError> {
+    if let Some(op) = lower_binary(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_unary(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_increment(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    Ok(None)
+}

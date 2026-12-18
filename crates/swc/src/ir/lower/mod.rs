@@ -16,33 +16,14 @@ mod objects;
 mod properties;
 mod values;
 
-use arithmetic::{lower_binary, lower_increment, lower_unary};
-use calls::{lower_call, lower_call_builtin, lower_construct, lower_direct_eval};
-use control::{lower_branch, lower_catch, lower_return, lower_switch_imm, lower_throw};
-use environments::{
-    lower_closure, lower_create_environment, lower_get_environment, lower_load_from_environment,
-    lower_store_to_environment,
-};
-use frames::{
-    lower_complete_generator, lower_create_generator, lower_create_this,
-    lower_get_arguments_length, lower_get_arguments_prop_by_value, lower_get_next_pname,
-    lower_get_pname_list, lower_iterator_begin, lower_iterator_close, lower_iterator_next,
-    lower_reify_arguments, lower_resume_generator, lower_save_generator, lower_start_generator,
-};
-use objects::{
-    lower_new_array, lower_new_array_with_buffer, lower_new_object, lower_new_object_with_buffer,
-    lower_new_object_with_parent,
-};
-use properties::{
-    lower_delete_property_by_id, lower_delete_property_by_value, lower_property_define,
-    lower_property_get, lower_property_get_by_value, lower_property_put,
-    lower_property_put_by_value, lower_property_put_index, lower_property_put_own_by_value,
-    lower_property_put_own_getter_setter_by_value,
-};
-use values::{
-    lower_create_reg_exp, lower_declare_global, lower_get_global_object, lower_get_new_target,
-    lower_load_immediate, lower_load_param, lower_load_this_ns, lower_move, lower_string_load,
-};
+use arithmetic::lower_arithmetic_instruction;
+use calls::lower_call_instruction;
+use control::lower_control_instruction;
+use environments::lower_environment_instruction;
+use frames::lower_frame_instruction;
+use objects::lower_object_instruction;
+use properties::lower_property_instruction;
+use values::lower_value_instruction;
 
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 /// Error returned when raw bytecode cannot be lowered into semantic IR.
@@ -105,134 +86,23 @@ pub fn lower_instruction(
             name: raw.name.clone(),
         })?;
 
-    let op = if let Some(branch) = lower_branch(raw, spec.operands.as_slice())? {
-        branch
-    } else if let Some(call_builtin) = lower_call_builtin(raw)? {
-        call_builtin
-    } else if let Some(create_environment) = lower_create_environment(raw)? {
-        create_environment
-    } else if let Some(get_environment) = lower_get_environment(raw)? {
-        get_environment
-    } else if let Some(global_object) = lower_get_global_object(raw)? {
-        global_object
-    } else if let Some(get_new_target) = lower_get_new_target(raw)? {
-        get_new_target
-    } else if let Some(load_param) = lower_load_param(raw, spec.operands.as_slice())? {
-        load_param
-    } else if let Some(load_from_environment) =
-        lower_load_from_environment(raw, spec.operands.as_slice())?
-    {
-        load_from_environment
-    } else if let Some(load_immediate) = lower_load_immediate(raw, spec.operands.as_slice())? {
-        load_immediate
-    } else if let Some(closure) = lower_closure(raw, spec.operands.as_slice())? {
-        closure
-    } else if let Some(construct) = lower_construct(raw, spec.operands.as_slice())? {
-        construct
-    } else if let Some(create_generator) = lower_create_generator(raw, spec.operands.as_slice())? {
-        create_generator
-    } else if let Some(create_reg_exp) = lower_create_reg_exp(raw)? {
-        create_reg_exp
-    } else if let Some(create_this) = lower_create_this(raw, spec.operands.as_slice())? {
-        create_this
-    } else if let Some(load_this_ns) = lower_load_this_ns(raw)? {
-        load_this_ns
-    } else if let Some(mov) = lower_move(raw, spec.operands.as_slice())? {
-        mov
-    } else if let Some(new_object) = lower_new_object(raw)? {
-        new_object
-    } else if let Some(new_array) = lower_new_array(raw)? {
-        new_array
-    } else if let Some(new_object_with_buffer) = lower_new_object_with_buffer(raw)? {
-        new_object_with_buffer
-    } else if let Some(new_array_with_buffer) = lower_new_array_with_buffer(raw)? {
-        new_array_with_buffer
-    } else if let Some(new_object_with_parent) = lower_new_object_with_parent(raw)? {
-        new_object_with_parent
-    } else if let Some(binary) = lower_binary(raw, spec.operands.as_slice())? {
-        binary
-    } else if let Some(unary) = lower_unary(raw, spec.operands.as_slice())? {
-        unary
-    } else if let Some(property_get) = lower_property_get(raw, spec.operands.as_slice())? {
-        property_get
-    } else if let Some(property_get_by_value) =
-        lower_property_get_by_value(raw, spec.operands.as_slice())?
-    {
-        property_get_by_value
-    } else if let Some(property_put) = lower_property_put(raw, spec.operands.as_slice())? {
-        property_put
-    } else if let Some(property_put_by_value) =
-        lower_property_put_by_value(raw, spec.operands.as_slice())?
-    {
-        property_put_by_value
-    } else if let Some(property_put_own_by_value) =
-        lower_property_put_own_by_value(raw, spec.operands.as_slice())?
-    {
-        property_put_own_by_value
-    } else if let Some(property_put_own_getter_setter_by_value) =
-        lower_property_put_own_getter_setter_by_value(raw, spec.operands.as_slice())?
-    {
-        property_put_own_getter_setter_by_value
-    } else if let Some(property_define) = lower_property_define(raw, spec.operands.as_slice())? {
-        property_define
-    } else if let Some(property_put_index) =
-        lower_property_put_index(raw, spec.operands.as_slice())?
-    {
-        property_put_index
-    } else if let Some(increment) = lower_increment(raw, spec.operands.as_slice())? {
-        increment
-    } else if let Some(catch) = lower_catch(raw)? {
-        catch
-    } else if let Some(complete_generator) = lower_complete_generator(raw)? {
-        complete_generator
-    } else if let Some(get_arguments_length) = lower_get_arguments_length(raw)? {
-        get_arguments_length
-    } else if let Some(get_arguments_prop_by_value) =
-        lower_get_arguments_prop_by_value(raw, spec.operands.as_slice())?
-    {
-        get_arguments_prop_by_value
-    } else if let Some(get_next_pname) = lower_get_next_pname(raw)? {
-        get_next_pname
-    } else if let Some(get_pname_list) = lower_get_pname_list(raw)? {
-        get_pname_list
-    } else if let Some(iterator_begin) = lower_iterator_begin(raw)? {
-        iterator_begin
-    } else if let Some(iterator_close) = lower_iterator_close(raw, spec.operands.as_slice())? {
-        iterator_close
-    } else if let Some(iterator_next) = lower_iterator_next(raw, spec.operands.as_slice())? {
-        iterator_next
-    } else if let Some(reify_arguments) = lower_reify_arguments(raw)? {
-        reify_arguments
-    } else if let Some(resume_generator) = lower_resume_generator(raw, spec.operands.as_slice())? {
-        resume_generator
-    } else if let Some(save_generator) = lower_save_generator(raw, spec.operands.as_slice())? {
-        save_generator
-    } else if let Some(start_generator) = lower_start_generator(raw)? {
-        start_generator
-    } else if let Some(store_to_environment) =
-        lower_store_to_environment(raw, spec.operands.as_slice())?
-    {
-        store_to_environment
-    } else if let Some(switch_imm) = lower_switch_imm(raw, spec.operands.as_slice())? {
-        switch_imm
-    } else if let Some(call) = lower_call(raw)? {
+    let op = if let Some(control) = lower_control_instruction(raw, spec.operands.as_slice())? {
+        control
+    } else if let Some(call) = lower_call_instruction(raw, spec.operands.as_slice())? {
         call
-    } else if let Some(string_load) = lower_string_load(raw, spec.operands.as_slice())? {
-        string_load
-    } else if let Some(global_decl) = lower_declare_global(raw, spec.operands.as_slice())? {
-        global_decl
-    } else if let Some(delete_property_by_id) = lower_delete_property_by_id(raw)? {
-        delete_property_by_id
-    } else if let Some(delete_property_by_value) =
-        lower_delete_property_by_value(raw, spec.operands.as_slice())?
+    } else if let Some(environment) = lower_environment_instruction(raw, spec.operands.as_slice())?
     {
-        delete_property_by_value
-    } else if let Some(direct_eval) = lower_direct_eval(raw, spec.operands.as_slice())? {
-        direct_eval
-    } else if let Some(throw) = lower_throw(raw, spec.operands.as_slice())? {
-        throw
-    } else if let Some(ret) = lower_return(raw, spec.operands.as_slice())? {
-        ret
+        environment
+    } else if let Some(value) = lower_value_instruction(raw, spec.operands.as_slice())? {
+        value
+    } else if let Some(frame) = lower_frame_instruction(raw, spec.operands.as_slice())? {
+        frame
+    } else if let Some(object) = lower_object_instruction(raw, spec.operands.as_slice())? {
+        object
+    } else if let Some(arithmetic) = lower_arithmetic_instruction(raw, spec.operands.as_slice())? {
+        arithmetic
+    } else if let Some(property) = lower_property_instruction(raw, spec.operands.as_slice())? {
+        property
     } else if raw.name == "StringSwitchImm" {
         return Err(LoweringError::StringSwitchImm);
     } else {

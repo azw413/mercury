@@ -130,3 +130,25 @@ pub(super) fn lower_new_object_with_parent(
         })?;
     Ok(Some(SemanticOp::NewObjectWithParent { dst, parent }))
 }
+
+pub(super) fn lower_object_instruction(
+    raw: &RawInstruction,
+    _operand_specs: &[InstructionOperandSpec],
+) -> Result<Option<SemanticOp>, LoweringError> {
+    if let Some(op) = lower_new_object(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_new_array(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_new_object_with_buffer(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_new_array_with_buffer(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_new_object_with_parent(raw)? {
+        return Ok(Some(op));
+    }
+    Ok(None)
+}

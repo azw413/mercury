@@ -272,3 +272,52 @@ pub(super) fn lower_complete_generator(
     }
     Ok(Some(SemanticOp::CompleteGenerator))
 }
+
+pub(super) fn lower_frame_instruction(
+    raw: &RawInstruction,
+    operand_specs: &[InstructionOperandSpec],
+) -> Result<Option<SemanticOp>, LoweringError> {
+    if let Some(op) = lower_create_generator(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_create_this(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_complete_generator(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_get_arguments_length(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_get_arguments_prop_by_value(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_get_next_pname(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_get_pname_list(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_iterator_begin(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_iterator_close(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_iterator_next(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_reify_arguments(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_resume_generator(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_save_generator(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_start_generator(raw)? {
+        return Ok(Some(op));
+    }
+    Ok(None)
+}

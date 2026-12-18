@@ -139,3 +139,25 @@ pub(super) fn lower_store_to_environment(
         slot,
     }))
 }
+
+pub(super) fn lower_environment_instruction(
+    raw: &RawInstruction,
+    operand_specs: &[InstructionOperandSpec],
+) -> Result<Option<SemanticOp>, LoweringError> {
+    if let Some(op) = lower_create_environment(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_get_environment(raw)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_load_from_environment(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_closure(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    if let Some(op) = lower_store_to_environment(raw, operand_specs)? {
+        return Ok(Some(op));
+    }
+    Ok(None)
+}
