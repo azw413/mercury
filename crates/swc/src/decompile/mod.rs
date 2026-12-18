@@ -4,6 +4,7 @@ mod closures;
 mod numeric;
 mod objects;
 mod runtime;
+mod values;
 
 use closures::{FunctionExpander, mark_closure_cycles};
 
@@ -1310,6 +1311,9 @@ impl Lower<'_> {
         uses_arguments: bool,
         deferred_constructor_prototype: bool,
     ) -> Result<Vec<Stmt>, Error> {
+        if let Some(result) = self.value_instruction(f, op, resumable, uses_arguments) {
+            return result;
+        }
         if let Some(result) = self.object_instruction(f, op) {
             return result;
         }
@@ -1432,75 +1436,6 @@ impl Lower<'_> {
             "LoadParentNoTraps" | "TypedLoadParent" => {
                 b::call(b::id("_get_prototype_of"), vec![r(1)?])
             }
-            "LoadParam" | "LoadParamLong" => {
-                let index = uint(op, 1)?;
-                if index == 0 {
-                    if resumable { b::id("_this") } else { b::this() }
-                } else if resumable && self.version == 98 {
-                    match index {
-                        1 => b::id("_action"),
-                        2 => b::id("_resume"),
-                        _ => return Err(unsupported(f, op, "invalid generator resume parameter")),
-                    }
-                } else if self.arrow_functions[f.function_index] {
-                    b::id(&format!("_a{index}"))
-                } else {
-                    b::member(
-                        if uses_arguments {
-                            b::id("_param_args")
-                        } else if resumable {
-                            b::id("_args")
-                        } else {
-                            b::id("arguments")
-                        },
-                        b::number(f64::from(index - 1)),
-                    )
-                }
-            }
-            "LoadThisNS" => {
-                if resumable {
-                    b::id("_this")
-                } else {
-                    b::this()
-                }
-            }
-            "LoadConstZero" => b::number(0.0),
-            "LoadConstUInt8" => b::number(f64::from(uint(op, 1)?)),
-            "LoadConstInt" => match op.operands.get(1) {
-                Some(RawOperand::I32(v)) => b::number(f64::from(*v)),
-                _ => return Err(Error::Bytecode("invalid integer".into())),
-            },
-            "LoadConstDouble" => match op.operands.get(1) {
-                Some(RawOperand::F64(value)) => double(*value),
-                _ => return Err(Error::Bytecode("invalid double".into())),
-            },
-            "LoadConstBigInt" | "LoadConstBigIntLongIndex" => b::call(
-                b::id("_bigint"),
-                vec![b::string(&self.big_int(uint(op, 1)?)?)],
-            ),
-            "LoadConstTrue" => b::boolean(true),
-            "LoadConstFalse" => b::boolean(false),
-            "LoadConstEmpty" => b::id("_empty"),
-            "LoadConstUndefined" => b::undefined(),
-            "LoadConstNull" => b::null(),
-            "LoadConstString" | "LoadConstStringLongIndex" => {
-                b::wtf8_string(self.string(uint(op, 1)?)?)
-            }
-            "CreateRegExp" => {
-                let regexp_id = uint(op, 3)? as usize;
-                if regexp_id >= self.container.reg_exp_entries.len() {
-                    return Err(unsupported(f, op, "invalid regexp table index"));
-                }
-                b::new(
-                    b::id("_regexp"),
-                    vec![
-                        b::wtf8_string(self.string(uint(op, 1)?)?),
-                        b::wtf8_string(self.string(uint(op, 2)?)?),
-                    ],
-                )
-            }
-            "Mov" | "MovLong" => r(1)?,
-            "Catch" => b::id("_thrown"),
             "ThrowIfEmpty" => {
                 return Ok(vec![
                     Stmt::If(IfStmt {
