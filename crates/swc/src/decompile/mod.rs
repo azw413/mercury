@@ -2,6 +2,7 @@ use crate::binary::{HbcContainer, decode_raw_module, parse_hbc_container_with_sp
 mod buffers;
 mod closures;
 mod numeric;
+mod objects;
 mod runtime;
 
 use closures::{FunctionExpander, mark_closure_cycles};
@@ -1309,6 +1310,9 @@ impl Lower<'_> {
         uses_arguments: bool,
         deferred_constructor_prototype: bool,
     ) -> Result<Vec<Stmt>, Error> {
+        if let Some(result) = self.object_instruction(f, op) {
+            return result;
+        }
         if let Some(result) = self.numeric_instruction(f, op) {
             return result;
         }
@@ -2197,138 +2201,6 @@ impl Lower<'_> {
             }
             // Array literals create intrinsic arrays without consulting a
             // replaceable global Array constructor.
-            "NewArray" | "NewFastArray" => b::sparse_array(
-                usize::try_from(uint(op, 1)?)
-                    .map_err(|_| unsupported(f, op, "array length does not fit this platform"))?,
-            ),
-            "FastArrayLength" => b::member(r(1)?, b::string("length")),
-            "NewArrayWithBuffer" | "NewArrayWithBufferLong" => {
-                let length = uint(op, 1)?;
-                let literal_count = uint(op, 2)?;
-                if literal_count > length {
-                    return Err(unsupported(f, op, "literal count exceeds the array length"));
-                }
-                let values = self.literal_values(f, op, uint(op, 3)?, literal_count)?;
-                b::array_with_trailing_holes(
-                    values,
-                    usize::try_from(length).map_err(|_| {
-                        unsupported(f, op, "array length does not fit this platform")
-                    })?,
-                )
-            }
-            "NewObjectWithBuffer" | "NewObjectWithBufferLong" => {
-                if self.version == 98 {
-                    let entries = self.shaped_object_entries(f, op, uint(op, 1)?, uint(op, 2)?)?;
-                    let keys = self.shaped_object_keys(f, op, uint(op, 1)?)?;
-                    b::call(
-                        b::id("_shaped_object"),
-                        vec![
-                            b::object(entries),
-                            b::array(keys.into_iter().map(Box::new).collect()),
-                        ],
-                    )
-                } else {
-                    b::object(self.object_entries(
-                        f,
-                        op,
-                        uint(op, 2)?,
-                        uint(op, 3)?,
-                        uint(op, 4)?,
-                    )?)
-                }
-            }
-            "NewObjectWithBufferAndParent" => {
-                let entries = self.shaped_object_entries(f, op, uint(op, 2)?, uint(op, 3)?)?;
-                let keys = self.shaped_object_keys(f, op, uint(op, 2)?)?;
-                b::call(
-                    b::id("_shaped_object"),
-                    vec![
-                        b::object_with_parent_and_entries(r(1)?, entries),
-                        b::array(keys.into_iter().map(Box::new).collect()),
-                    ],
-                )
-            }
-            "NewObjectWithParent" => b::object_with_parent(r(1)?),
-            "GetOwnBySlotIdx" | "GetOwnBySlotIdxLong" => b::member(
-                r(1)?,
-                b::call(
-                    b::id("_own_slot_key"),
-                    vec![r(1)?, b::number(f64::from(uint(op, 2)?))],
-                ),
-            ),
-            "PutOwnBySlotIdx" | "PutOwnBySlotIdxLong" => {
-                return Ok(vec![b::assign(
-                    b::member(
-                        r(0)?,
-                        b::call(
-                            b::id("_own_slot_key"),
-                            vec![r(0)?, b::number(f64::from(uint(op, 2)?))],
-                        ),
-                    ),
-                    r(1)?,
-                )]);
-            }
-            "PutOwnByIndex"
-            | "PutOwnByIndexL"
-            | "DefineOwnByIndex"
-            | "DefineOwnByIndexL"
-            | "DefineOwnInDenseArray"
-            | "DefineOwnInDenseArrayL" => {
-                return Ok(define_own(
-                    r(0)?,
-                    b::number(f64::from(uint(op, 2)?)),
-                    r(1)?,
-                    true,
-                ));
-            }
-            "PutNewOwnByIdShort"
-            | "PutNewOwnById"
-            | "PutNewOwnByIdLong"
-            | "PutNewOwnNEById"
-            | "PutNewOwnNEByIdLong" => {
-                return Ok(define_own(
-                    r(0)?,
-                    b::wtf8_string(self.string(uint(op, 2)?)?),
-                    r(1)?,
-                    !op.name.starts_with("PutNewOwnNE"),
-                ));
-            }
-            "DefineOwnById" | "DefineOwnByIdLong" => {
-                return Ok(define_own(
-                    r(0)?,
-                    b::wtf8_string(self.string(uint(op, 3)?)?),
-                    r(1)?,
-                    true,
-                ));
-            }
-            "PutOwnByVal" | "DefineOwnByVal" => {
-                let enumerable = match uint(op, 3)? {
-                    0 => false,
-                    1 => true,
-                    _ => return Err(unsupported(f, op, "invalid enumerable flag")),
-                };
-                return Ok(define_own(r(0)?, r(2)?, r(1)?, enumerable));
-            }
-            "AddOwnPrivateBySym" => {
-                return Ok(define_own(r(0)?, r(2)?, r(1)?, false));
-            }
-            "PutOwnGetterSetterByVal" | "DefineOwnGetterSetterByVal" => {
-                let enumerable = match uint(op, 4)? {
-                    0 => false,
-                    1 => true,
-                    _ => return Err(unsupported(f, op, "invalid enumerable flag")),
-                };
-                return Ok(define_accessor(r(0)?, r(1)?, r(2)?, r(3)?, enumerable));
-            }
-            "CreatePrivateName" => b::call(
-                b::member(b::id("_g"), b::string("Symbol")),
-                vec![b::wtf8_string(self.string(uint(op, 1)?)?)],
-            ),
-            "NewObject" => b::empty_object(),
-            "CacheNewObject" => {
-                let _ = (r(0)?, r(1)?, uint(op, 2)?, uint(op, 3)?);
-                return Ok(vec![]);
-            }
             "Debugger" => {
                 return Ok(vec![Stmt::Debugger(DebuggerStmt { span: DUMMY_SP })]);
             }
