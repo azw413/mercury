@@ -1,5 +1,6 @@
 use crate::binary::functions::FunctionHeader;
 use crate::binary::parse::HbcContainer;
+use crate::binary::sections::align_up_checked;
 use crate::ir::{
     RawExceptionHandler, RawFunction, RawFunctionFlags, RawInstruction, RawModule, RawOperand,
     RawSectionBoundaries, RawStringSwitchCase, RawStringSwitchTable, RawSwitchTable,
@@ -244,7 +245,7 @@ fn decode_switch_tables(
                 offset: instruction.offset,
             })?;
         let table_start =
-            align_up(unaligned_start, 4).ok_or(HbcDecodeError::SwitchTableOutOfRange {
+            align_up_checked(unaligned_start, 4).ok_or(HbcDecodeError::SwitchTableOutOfRange {
                 offset: instruction.offset,
             })?;
         let table_size = usize::try_from(count)
@@ -280,14 +281,6 @@ fn decode_switch_tables(
         });
     }
     Ok(tables)
-}
-
-fn align_up(value: usize, alignment: usize) -> Option<usize> {
-    if value.is_multiple_of(alignment) {
-        Some(value)
-    } else {
-        value.checked_add(alignment - (value % alignment))
-    }
 }
 
 fn decode_operand(
@@ -337,8 +330,11 @@ fn decode_operand(
 }
 
 fn read_u16_checked(bytes: &[u8], offset: usize) -> Result<u16, HbcDecodeError> {
+    let end = offset
+        .checked_add(2)
+        .ok_or(HbcDecodeError::TruncatedInstruction)?;
     let slice = bytes
-        .get(offset..offset + 2)
+        .get(offset..end)
         .ok_or(HbcDecodeError::TruncatedInstruction)?;
     let mut buf = [0u8; 2];
     buf.copy_from_slice(slice);
@@ -346,8 +342,11 @@ fn read_u16_checked(bytes: &[u8], offset: usize) -> Result<u16, HbcDecodeError> 
 }
 
 fn read_u32_checked(bytes: &[u8], offset: usize) -> Result<u32, HbcDecodeError> {
+    let end = offset
+        .checked_add(4)
+        .ok_or(HbcDecodeError::TruncatedInstruction)?;
     let slice = bytes
-        .get(offset..offset + 4)
+        .get(offset..end)
         .ok_or(HbcDecodeError::TruncatedInstruction)?;
     let mut buf = [0u8; 4];
     buf.copy_from_slice(slice);
@@ -355,8 +354,11 @@ fn read_u32_checked(bytes: &[u8], offset: usize) -> Result<u32, HbcDecodeError> 
 }
 
 fn read_i32_checked(bytes: &[u8], offset: usize) -> Result<i32, HbcDecodeError> {
+    let end = offset
+        .checked_add(4)
+        .ok_or(HbcDecodeError::TruncatedInstruction)?;
     let slice = bytes
-        .get(offset..offset + 4)
+        .get(offset..end)
         .ok_or(HbcDecodeError::TruncatedInstruction)?;
     let mut buf = [0u8; 4];
     buf.copy_from_slice(slice);
@@ -364,8 +366,11 @@ fn read_i32_checked(bytes: &[u8], offset: usize) -> Result<i32, HbcDecodeError> 
 }
 
 fn read_f64_checked(bytes: &[u8], offset: usize) -> Result<f64, HbcDecodeError> {
+    let end = offset
+        .checked_add(8)
+        .ok_or(HbcDecodeError::TruncatedInstruction)?;
     let slice = bytes
-        .get(offset..offset + 8)
+        .get(offset..end)
         .ok_or(HbcDecodeError::TruncatedInstruction)?;
     let mut buf = [0u8; 8];
     buf.copy_from_slice(slice);
@@ -407,10 +412,11 @@ fn decode_string_switch_tables(
             .ok_or(HbcDecodeError::StringSwitchTableOutOfRange {
                 offset: instruction.offset,
             })?;
-        let table_start =
-            align_up(unaligned_start, 4).ok_or(HbcDecodeError::StringSwitchTableOutOfRange {
+        let table_start = align_up_checked(unaligned_start, 4).ok_or(
+            HbcDecodeError::StringSwitchTableOutOfRange {
                 offset: instruction.offset,
-            })?;
+            },
+        )?;
         let table_size = usize::try_from(*count)
             .map_err(|_| HbcDecodeError::StringSwitchTableOutOfRange {
                 offset: instruction.offset,
@@ -461,6 +467,13 @@ pub fn write_string_switch_cases(cases: &[RawStringSwitchCase]) -> Vec<u8> {
 mod tests {
     use super::*;
     use crate::binary::functions::FunctionHeaderFlags;
+    use crate::spec::HermesSpec;
+
+    fn hbc96_bytecode_spec() -> BytecodeSpec {
+        serde_json::from_str::<HermesSpec>(include_str!("../../spec/generated/hbc96.json"))
+            .expect("generated HBC 96 spec should parse")
+            .bytecode
+    }
 
     fn header(offset: u32) -> FunctionHeader {
         FunctionHeader {
@@ -511,6 +524,72 @@ mod tests {
             ],
             size: 14,
         }
+    }
+
+    #[test]
+    fn rejects_unknown_opcodes_and_truncated_operands() {
+        let spec = hbc96_bytecode_spec();
+        let unknown_opcode = (0u8..=u8::MAX)
+            .find(|opcode| {
+                !spec
+                    .instructions
+                    .iter()
+                    .any(|instruction| instruction.opcode == u16::from(*opcode))
+            })
+            .expect("spec should not occupy every byte value");
+        assert_eq!(
+            decode_function_instructions(&[unknown_opcode], &spec),
+            Err(HbcDecodeError::UnknownOpcode {
+                opcode: unknown_opcode
+            })
+        );
+
+        let multi_operand = spec
+            .instructions
+            .iter()
+            .find(|instruction| instruction.operands.len() >= 2)
+            .expect("spec should contain a multi-operand instruction");
+        assert_eq!(
+            decode_function_instructions(&[multi_operand.opcode as u8, 0], &spec),
+            Err(HbcDecodeError::TruncatedInstruction)
+        );
+    }
+
+    #[test]
+    fn rejects_malformed_numeric_switch_tables_without_panicking() {
+        let malformed = DecodedInstruction {
+            offset: 0,
+            opcode: 0,
+            name: "SwitchImm".into(),
+            operands: vec![
+                DecodedOperand::U8(0),
+                DecodedOperand::U32(4),
+                DecodedOperand::I32(0),
+                DecodedOperand::U32(10),
+                DecodedOperand::U32(3),
+            ],
+            size: 18,
+        };
+        let header = header(100);
+        assert_eq!(
+            decode_switch_tables(&[0; 128], &header, std::slice::from_ref(&malformed)),
+            Err(HbcDecodeError::MalformedSwitch { offset: 0 })
+        );
+
+        let out_of_range = DecodedInstruction {
+            operands: vec![
+                DecodedOperand::U8(0),
+                DecodedOperand::U32(u32::MAX),
+                DecodedOperand::I32(0),
+                DecodedOperand::U32(0),
+                DecodedOperand::U32(0),
+            ],
+            ..malformed
+        };
+        assert_eq!(
+            decode_switch_tables(&[0; 128], &header, &[out_of_range]),
+            Err(HbcDecodeError::SwitchTableOutOfRange { offset: 0 })
+        );
     }
 
     #[test]

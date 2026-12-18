@@ -7,6 +7,7 @@ use crate::binary::functions::{
 use crate::binary::header::{
     BytecodeOptions, FILE_HEADER_SIZE, HERMES_MAGIC, HbcVersionedFileHeader, write_file_header,
 };
+use crate::binary::sections::align_up;
 use crate::binary::tables::{
     OverflowStringTableEntry, PairTableEntry, ShapeTableEntry, SmallStringTableEntry, StringKind,
     StringKindEntry, write_overflow_string_table_entries, write_pair_table_entries,
@@ -848,14 +849,6 @@ fn empty_debug_info_section(version: u32) -> Vec<u8> {
         vec![0u8; 7 * 4]
     } else {
         vec![0u8; 4 * 4]
-    }
-}
-
-fn align_up(value: usize, alignment: usize) -> usize {
-    if value.is_multiple_of(alignment) {
-        value
-    } else {
-        value + (alignment - (value % alignment))
     }
 }
 

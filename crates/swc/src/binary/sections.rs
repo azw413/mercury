@@ -6,6 +6,31 @@ use crate::binary::header::{FILE_HEADER_SIZE, HbcVersionedFileHeader};
 use crate::spec::{ContainerSpec, RawTableSpec};
 const BYTECODE_ALIGNMENT: usize = 4;
 
+fn counted_size(count: u32, entry_size: usize) -> Result<usize, HbcParseError> {
+    (count as usize)
+        .checked_mul(entry_size)
+        .ok_or(HbcParseError::SectionOutOfRange)
+}
+
+fn range_and_advance(offset: usize, size: usize) -> Result<(Range<usize>, usize), HbcParseError> {
+    let end = offset
+        .checked_add(size)
+        .ok_or(HbcParseError::SectionOutOfRange)?;
+    let next = align_up_checked(end, BYTECODE_ALIGNMENT).ok_or(HbcParseError::SectionOutOfRange)?;
+    Ok((offset..end, next))
+}
+
+pub(crate) fn align_up_checked(value: usize, alignment: usize) -> Option<usize> {
+    if alignment == 0 {
+        return None;
+    }
+    if value.is_multiple_of(alignment) {
+        Some(value)
+    } else {
+        value.checked_add(alignment - (value % alignment))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 /// Computed byte ranges for the major serialized sections of a Hermes container.
 pub struct HbcSectionBoundaries {
@@ -34,58 +59,72 @@ pub(crate) fn compute_section_boundaries(
 ) -> Result<HbcSectionBoundaries, HbcParseError> {
     let mut offset = FILE_HEADER_SIZE;
 
-    let function_headers = offset
-        ..offset + (header.function_count as usize * small_function_header_size(header.version));
-    offset = align_up(function_headers.end, BYTECODE_ALIGNMENT);
+    let (function_headers, next) = range_and_advance(
+        offset,
+        counted_size(
+            header.function_count,
+            small_function_header_size(header.version),
+        )?,
+    )?;
+    offset = next;
 
-    let string_kinds = offset..offset + (header.string_kind_count as usize * 4);
-    offset = align_up(string_kinds.end, BYTECODE_ALIGNMENT);
+    let (string_kinds, next) =
+        range_and_advance(offset, counted_size(header.string_kind_count, 4)?)?;
+    offset = next;
 
-    let identifier_hashes = offset..offset + (header.identifier_count as usize * 4);
-    offset = align_up(identifier_hashes.end, BYTECODE_ALIGNMENT);
+    let (identifier_hashes, next) =
+        range_and_advance(offset, counted_size(header.identifier_count, 4)?)?;
+    offset = next;
 
-    let small_string_table = offset..offset + (header.string_count as usize * 4);
-    offset = align_up(small_string_table.end, BYTECODE_ALIGNMENT);
+    let (small_string_table, next) =
+        range_and_advance(offset, counted_size(header.string_count, 4)?)?;
+    offset = next;
 
-    let overflow_string_table = offset..offset + (header.overflow_string_count as usize * 8);
-    offset = align_up(overflow_string_table.end, BYTECODE_ALIGNMENT);
+    let (overflow_string_table, next) =
+        range_and_advance(offset, counted_size(header.overflow_string_count, 8)?)?;
+    offset = next;
 
-    let string_storage = offset..offset + header.string_storage_size as usize;
-    offset = align_up(string_storage.end, BYTECODE_ALIGNMENT);
+    let (string_storage, next) = range_and_advance(offset, header.string_storage_size as usize)?;
+    offset = next;
 
-    let literal_value_buffer = offset..offset + header.literal_value_buffer_size as usize;
-    offset = align_up(literal_value_buffer.end, BYTECODE_ALIGNMENT);
+    let (literal_value_buffer, next) =
+        range_and_advance(offset, header.literal_value_buffer_size as usize)?;
+    offset = next;
 
-    let obj_key_buffer = offset..offset + header.obj_key_buffer_size as usize;
-    offset = align_up(obj_key_buffer.end, BYTECODE_ALIGNMENT);
+    let (obj_key_buffer, next) = range_and_advance(offset, header.obj_key_buffer_size as usize)?;
+    offset = next;
 
     let (obj_value_buffer, object_shape_table) = if header.version >= 98 {
-        let object_shape_table = offset..offset + (header.obj_shape_table_count as usize * 8);
-        offset = align_up(object_shape_table.end, BYTECODE_ALIGNMENT);
+        let (object_shape_table, next) =
+            range_and_advance(offset, counted_size(header.obj_shape_table_count, 8)?)?;
+        offset = next;
         (0..0, object_shape_table)
     } else {
-        let obj_value_buffer = offset..offset + header.obj_value_buffer_size as usize;
-        offset = align_up(obj_value_buffer.end, BYTECODE_ALIGNMENT);
+        let (obj_value_buffer, next) =
+            range_and_advance(offset, header.obj_value_buffer_size as usize)?;
+        offset = next;
         (obj_value_buffer, 0..0)
     };
 
-    let big_int_table = offset..offset + (header.big_int_count as usize * 8);
-    offset = align_up(big_int_table.end, BYTECODE_ALIGNMENT);
+    let (big_int_table, next) = range_and_advance(offset, counted_size(header.big_int_count, 8)?)?;
+    offset = next;
 
-    let big_int_storage = offset..offset + header.big_int_storage_size as usize;
-    offset = align_up(big_int_storage.end, BYTECODE_ALIGNMENT);
+    let (big_int_storage, next) = range_and_advance(offset, header.big_int_storage_size as usize)?;
+    offset = next;
 
-    let reg_exp_table = offset..offset + (header.reg_exp_count as usize * 8);
-    offset = align_up(reg_exp_table.end, BYTECODE_ALIGNMENT);
+    let (reg_exp_table, next) = range_and_advance(offset, counted_size(header.reg_exp_count, 8)?)?;
+    offset = next;
 
-    let reg_exp_storage = offset..offset + header.reg_exp_storage_size as usize;
-    offset = align_up(reg_exp_storage.end, BYTECODE_ALIGNMENT);
+    let (reg_exp_storage, next) = range_and_advance(offset, header.reg_exp_storage_size as usize)?;
+    offset = next;
 
-    let cjs_module_table = offset..offset + (header.cjs_module_count as usize * 8);
-    offset = align_up(cjs_module_table.end, BYTECODE_ALIGNMENT);
+    let (cjs_module_table, next) =
+        range_and_advance(offset, counted_size(header.cjs_module_count, 8)?)?;
+    offset = next;
 
-    let function_source_table = offset..offset + (header.function_source_count as usize * 8);
-    offset = align_up(function_source_table.end, BYTECODE_ALIGNMENT);
+    let (function_source_table, next) =
+        range_and_advance(offset, counted_size(header.function_source_count, 8)?)?;
+    offset = next;
 
     if offset > header.file_length as usize {
         return Err(HbcParseError::SectionOutOfRange);
@@ -117,9 +156,13 @@ pub(crate) fn compute_section_boundaries_with_spec(
     header: &HbcVersionedFileHeader,
     container_spec: &ContainerSpec,
 ) -> Result<HbcSectionBoundaries, HbcParseError> {
-    let function_headers = FILE_HEADER_SIZE
-        ..FILE_HEADER_SIZE
-            + (header.function_count as usize * small_function_header_size(header.version));
+    let function_headers_end = FILE_HEADER_SIZE
+        .checked_add(counted_size(
+            header.function_count,
+            small_function_header_size(header.version),
+        )?)
+        .ok_or(HbcParseError::SectionOutOfRange)?;
+    let function_headers = FILE_HEADER_SIZE..function_headers_end;
     let mut boundaries = HbcSectionBoundaries {
         file_header: 0..FILE_HEADER_SIZE,
         function_headers: function_headers.clone(),
@@ -151,11 +194,14 @@ pub(crate) fn compute_section_boundaries_with_spec(
         }
 
         let alignment = section.alignment.unwrap_or(1) as usize;
-        offset = align_up(offset, alignment);
+        offset = align_up_checked(offset, alignment).ok_or(HbcParseError::SectionOutOfRange)?;
         let size = resolve_section_size(header, container_spec, &section.name)?;
-        let range = offset..offset + size;
+        let end = offset
+            .checked_add(size)
+            .ok_or(HbcParseError::SectionOutOfRange)?;
+        let range = offset..end;
         apply_section_range(&mut boundaries, &section.name, range)?;
-        offset += size;
+        offset = end;
     }
 
     if offset > header.file_length as usize {
@@ -172,31 +218,39 @@ fn resolve_section_size(
     section_name: &str,
 ) -> Result<usize, HbcParseError> {
     match section_name {
-        "string_kinds" => Ok(header.string_kind_count as usize * 4),
-        "identifier_hashes" => Ok(header.identifier_count as usize * 4),
-        "small_string_table" => Ok(header.string_count as usize * 4),
-        "overflow_string_table" => Ok(header.overflow_string_count as usize * 8),
+        "string_kinds" => counted_size(header.string_kind_count, 4),
+        "identifier_hashes" => counted_size(header.identifier_count, 4),
+        "small_string_table" => counted_size(header.string_count, 4),
+        "overflow_string_table" => counted_size(header.overflow_string_count, 8),
         "string_storage" => Ok(header.string_storage_size as usize),
         "array_buffer" | "literal_value_buffer" => Ok(header.literal_value_buffer_size as usize),
         "object_key_buffer" => Ok(header.obj_key_buffer_size as usize),
         "object_value_buffer" => Ok(header.obj_value_buffer_size as usize),
-        "object_shape_table" => Ok(header.obj_shape_table_count as usize * 8),
-        "bigint_table" => Ok(header.big_int_count as usize
-            * table_entry_size("bigint_table", &container_spec.raw_module.bigint_table)?),
+        "object_shape_table" => counted_size(header.obj_shape_table_count, 8),
+        "bigint_table" => counted_size(
+            header.big_int_count,
+            table_entry_size("bigint_table", &container_spec.raw_module.bigint_table)?,
+        ),
         "bigint_storage" => Ok(header.big_int_storage_size as usize),
-        "regexp_table" => Ok(header.reg_exp_count as usize
-            * table_entry_size("regexp_table", &container_spec.raw_module.regexp_table)?),
+        "regexp_table" => counted_size(
+            header.reg_exp_count,
+            table_entry_size("regexp_table", &container_spec.raw_module.regexp_table)?,
+        ),
         "regexp_storage" => Ok(header.reg_exp_storage_size as usize),
-        "cjs_module_table" => Ok(header.cjs_module_count as usize
-            * table_entry_size(
+        "cjs_module_table" => counted_size(
+            header.cjs_module_count,
+            table_entry_size(
                 "cjs_module_table",
                 &container_spec.raw_module.cjs_module_table,
-            )?),
-        "function_source_table" => Ok(header.function_source_count as usize
-            * table_entry_size(
+            )?,
+        ),
+        "function_source_table" => counted_size(
+            header.function_source_count,
+            table_entry_size(
                 "function_source_table",
                 &container_spec.raw_module.function_source_table,
-            )?),
+            )?,
+        ),
         other => Err(HbcParseError::UnsupportedSectionInSpec {
             section: other.to_owned(),
         }),

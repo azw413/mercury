@@ -1,5 +1,6 @@
 [workspace]
 members = ["crates/swc"]
+exclude = ["fuzz"]
 resolver = "3"
 
 [workspace.package]

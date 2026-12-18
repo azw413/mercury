@@ -54,6 +54,12 @@ pub struct BytecodeOptions {
 }
 
 pub(crate) fn parse_file_header(bytes: &[u8]) -> Result<HbcVersionedFileHeader, HbcParseError> {
+    if bytes.len() < FILE_HEADER_SIZE {
+        return Err(HbcParseError::InputTooShort {
+            expected: FILE_HEADER_SIZE,
+            actual: bytes.len(),
+        });
+    }
     let magic = read_u64(bytes, 0);
     if magic != HERMES_MAGIC {
         return Err(HbcParseError::InvalidMagic {

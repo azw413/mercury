@@ -91,17 +91,14 @@ pub(crate) fn parse_overflow_string_table_entries(
     bytes: &[u8],
     range: Range<usize>,
 ) -> Result<Vec<OverflowStringTableEntry>, HbcParseError> {
-    if range.end > bytes.len() {
-        return Err(HbcParseError::SectionOutOfRange);
-    }
-    let mut entries = Vec::new();
-    let mut offset = range.start;
-    while offset < range.end {
+    let entries_bytes = section_bytes(bytes, range, 8)?;
+    let (raw_entries, _) = entries_bytes.as_chunks::<8>();
+    let mut entries = Vec::with_capacity(raw_entries.len());
+    for entry in raw_entries {
         entries.push(OverflowStringTableEntry {
-            offset: read_u32(bytes, offset),
-            length: read_u32(bytes, offset + 4),
+            offset: u32::from_le_bytes([entry[0], entry[1], entry[2], entry[3]]),
+            length: u32::from_le_bytes([entry[4], entry[5], entry[6], entry[7]]),
         });
-        offset += 8;
     }
     Ok(entries)
 }
@@ -110,14 +107,11 @@ pub(crate) fn parse_u32_array(
     bytes: &[u8],
     range: Range<usize>,
 ) -> Result<Vec<u32>, HbcParseError> {
-    if range.end > bytes.len() {
-        return Err(HbcParseError::SectionOutOfRange);
-    }
-    let mut values = Vec::new();
-    let mut offset = range.start;
-    while offset < range.end {
-        values.push(read_u32(bytes, offset));
-        offset += 4;
+    let entries_bytes = section_bytes(bytes, range, 4)?;
+    let (raw_entries, _) = entries_bytes.as_chunks::<4>();
+    let mut values = Vec::with_capacity(raw_entries.len());
+    for entry in raw_entries {
+        values.push(u32::from_le_bytes(*entry));
     }
     Ok(values)
 }
@@ -126,19 +120,31 @@ pub(crate) fn parse_pair_table_entries(
     bytes: &[u8],
     range: Range<usize>,
 ) -> Result<Vec<PairTableEntry>, HbcParseError> {
-    if range.end > bytes.len() {
-        return Err(HbcParseError::SectionOutOfRange);
-    }
-    let mut entries = Vec::new();
-    let mut offset = range.start;
-    while offset < range.end {
+    let entries_bytes = section_bytes(bytes, range, 8)?;
+    let (raw_entries, _) = entries_bytes.as_chunks::<8>();
+    let mut entries = Vec::with_capacity(raw_entries.len());
+    for entry in raw_entries {
         entries.push(PairTableEntry {
-            first: read_u32(bytes, offset),
-            second: read_u32(bytes, offset + 4),
+            first: u32::from_le_bytes([entry[0], entry[1], entry[2], entry[3]]),
+            second: u32::from_le_bytes([entry[4], entry[5], entry[6], entry[7]]),
         });
-        offset += 8;
     }
     Ok(entries)
+}
+
+fn section_bytes(
+    bytes: &[u8],
+    range: Range<usize>,
+    entry_size: usize,
+) -> Result<&[u8], HbcParseError> {
+    let len = range
+        .end
+        .checked_sub(range.start)
+        .ok_or(HbcParseError::SectionOutOfRange)?;
+    if range.end > bytes.len() || !len.is_multiple_of(entry_size) {
+        return Err(HbcParseError::SectionOutOfRange);
+    }
+    bytes.get(range).ok_or(HbcParseError::SectionOutOfRange)
 }
 
 pub(crate) fn parse_shape_table_entries(
@@ -200,12 +206,6 @@ pub fn write_shape_table_entries(entries: &[ShapeTableEntry]) -> Vec<u8> {
         bytes.extend_from_slice(&entry.num_props.to_le_bytes());
     }
     bytes
-}
-
-fn read_u32(bytes: &[u8], offset: usize) -> u32 {
-    let mut buf = [0u8; 4];
-    buf.copy_from_slice(&bytes[offset..offset + 4]);
-    u32::from_le_bytes(buf)
 }
 
 #[cfg(test)]
@@ -290,6 +290,30 @@ mod tests {
         let reparsed = parse_pair_table_entries(&bytes, 0..bytes.len()).expect("parses");
         assert_eq!(reparsed, entries);
         assert_eq!(write_pair_table_entries(&reparsed), bytes);
+    }
+
+    #[test]
+    fn rejects_malformed_table_ranges_without_panicking() {
+        assert!(matches!(
+            parse_u32_array(&[0; 7], 0..7),
+            Err(HbcParseError::SectionOutOfRange)
+        ));
+        assert!(matches!(
+            parse_pair_table_entries(&[0; 9], 0..9),
+            Err(HbcParseError::SectionOutOfRange)
+        ));
+        assert!(matches!(
+            parse_overflow_string_table_entries(&[0; 8], 1..9),
+            Err(HbcParseError::SectionOutOfRange)
+        ));
+        assert!(matches!(
+            {
+                let start = 4usize;
+                let end = 0usize;
+                parse_u32_array(&[0; 4], start..end)
+            },
+            Err(HbcParseError::SectionOutOfRange)
+        ));
     }
 
     #[test]

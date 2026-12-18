@@ -1003,6 +1003,18 @@ impl VisitMut for Namespace {
     }
 }
 
+fn environment_slot_count(
+    slots: u32,
+    f: &RawFunction,
+    op: &RawInstruction,
+) -> Result<usize, Error> {
+    if slots > 65_536 {
+        return Err(unsupported(f, op, "environment slot budget exceeded"));
+    }
+    usize::try_from(slots)
+        .map_err(|_| unsupported(f, op, "environment size does not fit this platform"))
+}
+
 struct Lower<'a> {
     version: u32,
     container: &'a HbcContainer,
@@ -1459,27 +1471,22 @@ impl Lower<'_> {
             // slots at index + 1. Passing the exact same array to each child
             // preserves shared mutation between sibling closures.
             "CreateEnvironment" if self.version == 96 => {
-                let mut values = Vec::with_capacity(f.environment_size as usize + 1);
+                let slots = environment_slot_count(f.environment_size, f, op)?;
+                let mut values = Vec::with_capacity(slots.saturating_add(1));
                 values.push(b::id("_env"));
-                values.extend((0..f.environment_size).map(|_| b::undefined()));
+                values.extend((0..slots).map(|_| b::undefined()));
                 b::array(values)
             }
             "CreateEnvironment" | "CreateInnerEnvironment" => {
-                let slots = uint(op, 2)?;
-                if slots > 65_536 {
-                    return Err(unsupported(f, op, "environment slot budget exceeded"));
-                }
-                let slots = usize::try_from(slots).map_err(|_| {
-                    unsupported(f, op, "environment size does not fit this platform")
-                })?;
+                let slots = environment_slot_count(uint(op, 2)?, f, op)?;
                 let mut values = Vec::with_capacity(slots.saturating_add(1));
                 values.push(r(1)?);
                 values.extend((0..slots).map(|_| b::undefined()));
                 b::array(values)
             }
             "CreateFunctionEnvironment" | "CreateTopLevelEnvironment" => {
-                let slots = uint(op, 1)?;
-                let mut values = Vec::with_capacity(slots as usize + 1);
+                let slots = environment_slot_count(uint(op, 1)?, f, op)?;
+                let mut values = Vec::with_capacity(slots.saturating_add(1));
                 values.push(if op.name == "CreateTopLevelEnvironment" {
                     b::null()
                 } else {

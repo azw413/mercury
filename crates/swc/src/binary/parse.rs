@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use crate::binary::error::HbcParseError;
 use crate::binary::functions::{
     FunctionBody, FunctionHeader, FunctionInfo, compute_function_bodies, parse_function_infos,
@@ -75,29 +77,43 @@ fn parse_hbc_container_impl(
 
     let function_headers_start = FILE_HEADER_SIZE;
     let function_header_size = small_function_header_size(header.version);
-    let function_headers_len = header.function_count as usize * function_header_size;
-    let function_headers_end = function_headers_start + function_headers_len;
-    if function_headers_end > bytes.len() {
+    let function_headers_len = (header.function_count as usize)
+        .checked_mul(function_header_size)
+        .ok_or(HbcParseError::FunctionHeaderTableOutOfRange)?;
+    let function_headers_end = function_headers_start
+        .checked_add(function_headers_len)
+        .ok_or(HbcParseError::FunctionHeaderTableOutOfRange)?;
+    if function_headers_end > declared_file_length {
         return Err(HbcParseError::FunctionHeaderTableOutOfRange);
     }
 
     let mut function_headers = Vec::with_capacity(header.function_count as usize);
-    for index in 0..header.function_count as usize {
-        let start = function_headers_start + (index * function_header_size);
-        let end = start + function_header_size;
-        function_headers.push(parse_small_function_header(
-            &bytes[start..end],
-            header.version,
-        ));
+    let mut cursor = function_headers_start;
+    for _ in 0..header.function_count {
+        let end = cursor
+            .checked_add(function_header_size)
+            .ok_or(HbcParseError::FunctionHeaderTableOutOfRange)?;
+        let header_bytes = bytes
+            .get(cursor..end)
+            .ok_or(HbcParseError::FunctionHeaderTableOutOfRange)?;
+        function_headers.push(parse_small_function_header(header_bytes, header.version));
+        cursor = end;
     }
-    resolve_overflowed_function_headers(bytes, &mut function_headers, header.version)?;
+    let declared_bytes =
+        bytes
+            .get(..declared_file_length)
+            .ok_or(HbcParseError::FileLengthOutOfRange {
+                declared: declared_file_length,
+                actual: bytes.len(),
+            })?;
+    resolve_overflowed_function_headers(declared_bytes, &mut function_headers, header.version)?;
 
     let section_boundaries = if let Some(spec) = container_spec {
         compute_section_boundaries_with_spec(&header, spec)?
     } else {
         compute_section_boundaries(&header)?
     };
-    if section_boundaries.function_bodies_start > bytes.len() {
+    if section_boundaries.function_bodies_start > declared_file_length {
         return Err(HbcParseError::SectionOutOfRange);
     }
 
@@ -110,24 +126,25 @@ fn parse_hbc_container_impl(
         bytes,
         section_boundaries.overflow_string_table.clone(),
     )?;
-    let string_storage = bytes[section_boundaries.string_storage.clone()].to_vec();
-    let literal_value_buffer = bytes[section_boundaries.literal_value_buffer.clone()].to_vec();
-    let object_key_buffer = bytes[section_boundaries.obj_key_buffer.clone()].to_vec();
-    let object_value_buffer = bytes[section_boundaries.obj_value_buffer.clone()].to_vec();
+    let string_storage = copy_section(bytes, section_boundaries.string_storage.clone())?;
+    let literal_value_buffer =
+        copy_section(bytes, section_boundaries.literal_value_buffer.clone())?;
+    let object_key_buffer = copy_section(bytes, section_boundaries.obj_key_buffer.clone())?;
+    let object_value_buffer = copy_section(bytes, section_boundaries.obj_value_buffer.clone())?;
     let object_shape_table =
         parse_shape_table_entries(bytes, section_boundaries.object_shape_table.clone())?;
     let big_int_entries =
         parse_pair_table_entries(bytes, section_boundaries.big_int_table.clone())?;
-    let big_int_storage = bytes[section_boundaries.big_int_storage.clone()].to_vec();
+    let big_int_storage = copy_section(bytes, section_boundaries.big_int_storage.clone())?;
     let reg_exp_entries =
         parse_pair_table_entries(bytes, section_boundaries.reg_exp_table.clone())?;
-    let reg_exp_storage = bytes[section_boundaries.reg_exp_storage.clone()].to_vec();
+    let reg_exp_storage = copy_section(bytes, section_boundaries.reg_exp_storage.clone())?;
     let cjs_module_entries =
         parse_pair_table_entries(bytes, section_boundaries.cjs_module_table.clone())?;
     let function_source_entries =
         parse_pair_table_entries(bytes, section_boundaries.function_source_table.clone())?;
-    let function_bodies = compute_function_bodies(&function_headers, bytes.len())?;
-    let function_infos = parse_function_infos(&function_headers, bytes, header.version)?;
+    let function_bodies = compute_function_bodies(&function_headers, declared_bytes.len())?;
+    let function_infos = parse_function_infos(&function_headers, declared_bytes, header.version)?;
 
     Ok(HbcContainer {
         header,
@@ -153,6 +170,13 @@ fn parse_hbc_container_impl(
     })
 }
 
+fn copy_section(bytes: &[u8], range: Range<usize>) -> Result<Vec<u8>, HbcParseError> {
+    bytes
+        .get(range)
+        .map(<[u8]>::to_vec)
+        .ok_or(HbcParseError::SectionOutOfRange)
+}
+
 impl HbcContainer {
     /// Returns parsed metadata for one function body.
     pub fn function_body(&self, function_index: usize) -> Option<&FunctionBody> {
@@ -166,7 +190,7 @@ impl HbcContainer {
         function_index: usize,
     ) -> Option<&'a [u8]> {
         let body = self.function_body(function_index)?;
-        Some(&bytes[body.byte_range.clone()])
+        bytes.get(body.byte_range.clone())
     }
 }
 
@@ -498,6 +522,25 @@ mod tests {
     }
 
     #[test]
+    fn rejects_out_of_range_function_header_table_without_panicking() {
+        let spec = load_generated_spec("hbc96.json");
+        let module = synthetic_small_module(1);
+        let mut bytes = build_minimal_module(&module, &spec.bytecode)
+            .expect("small synthetic container should build");
+        bytes[40..44].copy_from_slice(&u32::MAX.to_le_bytes());
+
+        let err = parse_hbc_container_with_spec(&bytes, &spec.container)
+            .expect_err("oversized function header table should fail");
+        assert!(matches!(err, HbcParseError::FunctionHeaderTableOutOfRange));
+    }
+
+    fn overwrite_small_header(bytes: &mut [u8], index: usize, header: &FunctionHeader) {
+        let header_start = FILE_HEADER_SIZE + index * small_function_header_size(96);
+        let encoded = write_small_function_header_for_version(header, 96);
+        bytes[header_start..header_start + encoded.len()].copy_from_slice(&encoded);
+    }
+
+    #[test]
     fn parses_synthetic_large_container_with_mass_overflowed_functions() {
         const FUNCTION_COUNT: usize = 4096;
 
@@ -626,6 +669,33 @@ mod tests {
                 &base_bytes[base.function_body(index).unwrap().byte_range.clone()]
             );
         }
+    }
+
+    #[test]
+    fn permits_deduplicated_function_bodies_but_rejects_partial_overlaps() {
+        let spec = load_generated_spec("hbc96.json");
+        let module = synthetic_small_module(2);
+        let bytes = build_minimal_module(&module, &spec.bytecode)
+            .expect("small synthetic container should build");
+        let parsed = parse_hbc_container_with_spec(&bytes, &spec.container)
+            .expect("small synthetic container should parse");
+
+        let mut deduplicated = bytes.clone();
+        let mut duplicate_header = parsed.function_headers[1].clone();
+        duplicate_header.offset = parsed.function_headers[0].offset;
+        duplicate_header.bytecode_size_in_bytes = parsed.function_headers[0].bytecode_size_in_bytes;
+        overwrite_small_header(&mut deduplicated, 1, &duplicate_header);
+        parse_hbc_container_with_spec(&deduplicated, &spec.container)
+            .expect("identical deduplicated function bodies should parse");
+
+        let mut partially_overlapping = bytes;
+        let mut overlapping_header = duplicate_header;
+        overlapping_header.bytecode_size_in_bytes += 1;
+        overwrite_small_header(&mut partially_overlapping, 1, &overlapping_header);
+        assert!(matches!(
+            parse_hbc_container_with_spec(&partially_overlapping, &spec.container),
+            Err(HbcParseError::FunctionBodyOutOfRange)
+        ));
     }
 
     fn load_generated_spec(name: &str) -> HermesSpec {

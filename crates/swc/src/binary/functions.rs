@@ -1,6 +1,7 @@
 use std::ops::Range;
 
 use crate::binary::error::HbcParseError;
+use crate::binary::sections::align_up_checked;
 
 const SMALL_FUNCTION_HEADER_SIZE: usize = 16;
 const SMALL_FUNCTION_HEADER_SIZE_V98: usize = 12;
@@ -171,7 +172,9 @@ pub(crate) fn parse_large_function_header(
     offset: usize,
     version: u32,
 ) -> Result<FunctionHeader, HbcParseError> {
-    let end = offset + large_function_header_size(version);
+    let end = offset
+        .checked_add(large_function_header_size(version))
+        .ok_or(HbcParseError::LargeFunctionHeaderOutOfRange)?;
     if end > bytes.len() {
         return Err(HbcParseError::LargeFunctionHeaderOutOfRange);
     }
@@ -226,7 +229,9 @@ pub(crate) fn compute_function_bodies(
     let mut bodies = Vec::with_capacity(function_headers.len());
     for (index, header) in function_headers.iter().enumerate() {
         let start = header.offset as usize;
-        let end = start + header.bytecode_size_in_bytes as usize;
+        let end = start
+            .checked_add(header.bytecode_size_in_bytes as usize)
+            .ok_or(HbcParseError::FunctionBodyOutOfRange)?;
         if end > input_len {
             return Err(HbcParseError::FunctionBodyOutOfRange);
         }
@@ -234,6 +239,18 @@ pub(crate) fn compute_function_bodies(
             function_index: index,
             byte_range: start..end,
         });
+    }
+
+    let mut occupied_ranges = bodies
+        .iter()
+        .filter(|body| !body.byte_range.is_empty())
+        .map(|body| body.byte_range.clone())
+        .collect::<Vec<_>>();
+    occupied_ranges.sort_unstable_by_key(|range| range.start);
+    for adjacent in occupied_ranges.windows(2) {
+        if adjacent[0].end > adjacent[1].start && adjacent[0] != adjacent[1] {
+            return Err(HbcParseError::FunctionBodyOutOfRange);
+        }
     }
     Ok(bodies)
 }
@@ -275,8 +292,11 @@ pub(crate) fn parse_function_info(
     }
 
     let large_header_range = if header.overflowed_from_small_header {
-        cursor = align_up(cursor, INFO_ALIGNMENT);
-        let end = cursor + large_function_header_size(version);
+        cursor = align_up_checked(cursor, INFO_ALIGNMENT)
+            .ok_or(HbcParseError::FunctionInfoOutOfRange)?;
+        let end = cursor
+            .checked_add(large_function_header_size(version))
+            .ok_or(HbcParseError::FunctionInfoOutOfRange)?;
         if end > bytes.len() {
             return Err(HbcParseError::FunctionInfoOutOfRange);
         }
@@ -289,14 +309,22 @@ pub(crate) fn parse_function_info(
 
     let mut exception_handlers = Vec::new();
     if header.flags.has_exception_handler {
-        cursor = align_up(cursor, INFO_ALIGNMENT);
-        let count_end = cursor + 4;
+        cursor = align_up_checked(cursor, INFO_ALIGNMENT)
+            .ok_or(HbcParseError::FunctionInfoOutOfRange)?;
+        let count_end = cursor
+            .checked_add(4)
+            .ok_or(HbcParseError::FunctionInfoOutOfRange)?;
         if count_end > bytes.len() {
             return Err(HbcParseError::FunctionInfoOutOfRange);
         }
         let count = read_u32(bytes, cursor) as usize;
         cursor = count_end;
-        let table_end = cursor + (count * 12);
+        let table_len = count
+            .checked_mul(12)
+            .ok_or(HbcParseError::FunctionInfoOutOfRange)?;
+        let table_end = cursor
+            .checked_add(table_len)
+            .ok_or(HbcParseError::FunctionInfoOutOfRange)?;
         if table_end > bytes.len() {
             return Err(HbcParseError::FunctionInfoOutOfRange);
         }
@@ -311,8 +339,11 @@ pub(crate) fn parse_function_info(
     }
 
     let debug_offsets = if header.flags.has_debug_info {
-        cursor = align_up(cursor, INFO_ALIGNMENT);
-        let end = cursor + 12;
+        cursor = align_up_checked(cursor, INFO_ALIGNMENT)
+            .ok_or(HbcParseError::FunctionInfoOutOfRange)?;
+        let end = cursor
+            .checked_add(12)
+            .ok_or(HbcParseError::FunctionInfoOutOfRange)?;
         if end > bytes.len() {
             return Err(HbcParseError::FunctionInfoOutOfRange);
         }
@@ -470,17 +501,38 @@ fn read_u32(bytes: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes(buf)
 }
 
-fn align_up(value: usize, alignment: usize) -> usize {
-    if value.is_multiple_of(alignment) {
-        value
-    } else {
-        value + (alignment - (value % alignment))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn info_test_header(has_exception_handler: bool, has_debug_info: bool) -> FunctionHeader {
+        FunctionHeader {
+            offset: 0,
+            param_count: 0,
+            bytecode_size_in_bytes: 0,
+            function_name: 0,
+            info_offset: 0,
+            frame_size: 0,
+            environment_size: 0,
+            highest_read_cache_index: 0,
+            highest_write_cache_index: 0,
+            loop_depth: 0,
+            number_reg_count: 0,
+            non_ptr_reg_count: 0,
+            num_cache_new_object: 0,
+            private_name_cache_size: 0,
+            flags: FunctionHeaderFlags {
+                raw: 0,
+                prohibit_invoke: 0,
+                strict_mode: false,
+                has_exception_handler,
+                has_debug_info,
+                overflowed: false,
+                kind: 0,
+            },
+            overflowed_from_small_header: false,
+        }
+    }
 
     #[test]
     fn roundtrips_small_function_header_bytes() {
@@ -646,6 +698,32 @@ mod tests {
             write_exception_handler_table(&info.exception_handlers),
             bytes
         );
+    }
+
+    #[test]
+    fn rejects_extreme_function_ranges_without_panicking() {
+        assert!(matches!(
+            parse_large_function_header(&[], usize::MAX, 96),
+            Err(HbcParseError::LargeFunctionHeaderOutOfRange)
+        ));
+
+        let mut header = info_test_header(false, false);
+        header.offset = u32::MAX;
+        header.bytecode_size_in_bytes = u32::MAX;
+        assert!(matches!(
+            compute_function_bodies(&[header], 0),
+            Err(HbcParseError::FunctionBodyOutOfRange)
+        ));
+    }
+
+    #[test]
+    fn rejects_oversized_exception_table_without_allocation_or_panicking() {
+        let bytes = u32::MAX.to_le_bytes();
+        let header = info_test_header(true, false);
+        assert!(matches!(
+            parse_function_info(0, &header, &bytes, 96),
+            Err(HbcParseError::FunctionInfoOutOfRange)
+        ));
     }
 
     #[test]
