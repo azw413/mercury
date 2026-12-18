@@ -2,6 +2,17 @@
 
 All notable changes to Mercury are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses semantic versioning.
 
+## [0.2.5] - 2026-12-18
+
+### Internal
+
+- Added characterization coverage for representative decompiler and native-compiler behavior, including Mercury-generated dispatcher recompilation.
+- Split the native compiler into responsibility-based modules for scope analysis, functions and closures, statements, expressions, literal encoding, backend layout, and recognition of decompiler-generated dispatcher artifacts.
+- Split the decompiler into embedded-runtime, closure-expansion, literal-buffer, and opcode-family modules.
+- Reorganized semantic IR lowering by instruction family, with each family owning its precedence-sensitive opcode dispatch.
+
+No intentional user-visible behavior or public API changes are included in this release.
+
 ## [0.2.4] - 2026-12-18
 
 ### Changed
