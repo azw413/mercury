@@ -2,7 +2,9 @@ use crate::binary::{HbcContainer, decode_raw_module, parse_hbc_container_with_sp
 mod buffers;
 mod calls;
 mod closures;
+mod control;
 mod environments;
+mod frames;
 mod numeric;
 mod objects;
 mod properties;
@@ -1314,6 +1316,9 @@ impl Lower<'_> {
         uses_arguments: bool,
         deferred_constructor_prototype: bool,
     ) -> Result<Vec<Stmt>, Error> {
+        if let Some(result) = self.frame_instruction(f, op, resumable) {
+            return result;
+        }
         if let Some(result) = self.call_instruction(f, block, op, resumable) {
             return result;
         }
@@ -1332,217 +1337,10 @@ impl Lower<'_> {
         if let Some(result) = self.numeric_instruction(f, op) {
             return result;
         }
-        let r = |i| register(f, op, i);
-        let value = match op.name.as_str() {
-            "DeclareGlobalVar" => return Ok(vec![]),
-            "ThrowIfHasRestrictedGlobalProperty" => {
-                return Ok(vec![b::expr(b::call(
-                    b::id("_throw_if_restricted_global"),
-                    vec![b::wtf8_string(self.string(uint(op, 0)?)?)],
-                ))]);
-            }
-            // Environment arrays store their parent at index 0 and bytecode
-            // slots at index + 1. Passing the exact same array to each child
-            // preserves shared mutation between sibling closures.
-            "ThrowIfEmpty" => {
-                return Ok(vec![
-                    Stmt::If(IfStmt {
-                        span: DUMMY_SP,
-                        test: b::binary(BinaryOp::EqEqEq, r(1)?, b::id("_empty")),
-                        cons: Box::new(Stmt::Throw(ThrowStmt {
-                            span: DUMMY_SP,
-                            arg: b::new(
-                                b::member(b::id("_g"), b::string("ReferenceError")),
-                                vec![b::string("accessing an uninitialized variable")],
-                            ),
-                        })),
-                        alt: None,
-                    }),
-                    b::assign(r(0)?, r(1)?),
-                ]);
-            }
-            "ThrowIfThisInitialized" => {
-                return Ok(vec![Stmt::If(IfStmt {
-                    span: DUMMY_SP,
-                    test: b::binary(BinaryOp::NotEqEq, r(0)?, b::id("_empty")),
-                    cons: Box::new(Stmt::Throw(ThrowStmt {
-                        span: DUMMY_SP,
-                        arg: b::new(
-                            b::member(b::id("_g"), b::string("ReferenceError")),
-                            vec![b::string("this has already been initialized")],
-                        ),
-                    })),
-                    alt: None,
-                })]);
-            }
-            "Ret" if resumable && self.version == 96 => {
-                return Ok(vec![Stmt::If(IfStmt {
-                    span: DUMMY_SP,
-                    test: b::id("_suspended"),
-                    cons: Box::new(Stmt::Block(b::block(vec![
-                        b::assign(b::id("_suspended"), b::boolean(false)),
-                        Stmt::If(IfStmt {
-                            span: DUMMY_SP,
-                            test: b::id("_delegated"),
-                            cons: Box::new(Stmt::Block(b::block(vec![
-                                b::assign(b::id("_delegated"), b::boolean(false)),
-                                b::ret(r(0)?),
-                            ]))),
-                            alt: None,
-                        }),
-                        b::ret(iterator_result(*r(0)?, false)),
-                    ]))),
-                    alt: Some(Box::new(b::ret(iterator_result(*r(0)?, true)))),
-                })]);
-            }
-            "Ret" => return Ok(vec![b::ret(r(0)?)]),
-            "Throw" => {
-                return Ok(vec![Stmt::Throw(ThrowStmt {
-                    span: DUMMY_SP,
-                    arg: r(0)?,
-                })]);
-            }
-            "Unreachable" => {
-                return Ok(vec![Stmt::Throw(ThrowStmt {
-                    span: DUMMY_SP,
-                    arg: b::id("_unreachable"),
-                })]);
-            }
-            "ReifyArguments" | "ReifyArgumentsStrict" | "ReifyArgumentsLoose" => {
-                if resumable {
-                    b::id("_args")
-                } else {
-                    b::id("arguments")
-                }
-            }
-            "GetArgumentsPropByVal"
-            | "GetArgumentsPropByValStrict"
-            | "GetArgumentsPropByValLoose" => b::member(
-                if resumable {
-                    b::id("_args")
-                } else {
-                    b::id("arguments")
-                },
-                r(1)?,
-            ),
-            "GetArgumentsLength" => b::member(
-                if resumable {
-                    b::id("_args")
-                } else {
-                    b::id("arguments")
-                },
-                b::string("length"),
-            ),
-            "IteratorBegin" => {
-                return Ok(vec![
-                    b::assign(
-                        b::id("_iteration_result"),
-                        b::call(b::id("_iterator_begin"), vec![r(1)?]),
-                    ),
-                    b::assign(r(0)?, b::member(b::id("_iteration_result"), b::number(0.0))),
-                    b::assign(r(1)?, b::member(b::id("_iteration_result"), b::number(1.0))),
-                ]);
-            }
-            "IteratorNext" => {
-                return Ok(vec![
-                    b::assign(
-                        b::id("_iteration_result"),
-                        b::call(b::id("_iterator_next"), vec![r(1)?, r(2)?]),
-                    ),
-                    b::assign(r(1)?, b::member(b::id("_iteration_result"), b::number(1.0))),
-                    b::assign(r(0)?, b::member(b::id("_iteration_result"), b::number(0.0))),
-                ]);
-            }
-            "IteratorClose" => {
-                let ignore_inner = match uint(op, 1)? {
-                    0 => false,
-                    1 => true,
-                    _ => return Err(unsupported(f, op, "invalid ignore-inner-exception flag")),
-                };
-                return Ok(vec![b::expr(b::call(
-                    b::id("_iterator_close"),
-                    vec![r(0)?, b::boolean(ignore_inner)],
-                ))]);
-            }
-            "CreateGenerator" | "CreateGeneratorLongIndex" => {
-                let target = uint(op, 2)?;
-                if target as usize >= self.raw.functions.len() {
-                    return Err(Error::Bytecode("invalid generator target".into()));
-                }
-                let mut arguments = vec![
-                    b::call(
-                        b::member(b::id("_make"), b::number(f64::from(target))),
-                        vec![r(1)?],
-                    ),
-                    if resumable { b::id("_this") } else { b::this() },
-                    if resumable {
-                        b::id("_args")
-                    } else {
-                        b::id("arguments")
-                    },
-                ];
-                if self.generator_closures.contains(&f.function_index) {
-                    arguments.push(b::id("_callee"));
-                }
-                if self.version == 98 {
-                    if !self.generator_closures.contains(&f.function_index) {
-                        arguments.push(b::undefined());
-                    }
-                    arguments.push(b::boolean(true));
-                }
-                b::call(b::id("_generator"), arguments)
-            }
-            "CreateThis" => b::call(b::id("_create_this"), vec![r(1)?]),
-            "CreateThisForNew" => b::call(b::id("_create_this_for_new"), vec![r(1)?]),
-            "CreateThisForSuper" => b::call(
-                b::id("_create_this"),
-                vec![b::member(r(2)?, b::string("prototype"))],
-            ),
-            "SelectObject" => b::call(b::id("_select_object"), vec![r(1)?, r(2)?]),
-            "StartGenerator" | "CompleteGenerator" => return Ok(vec![]),
-            "ResumeGenerator" => {
-                if !resumable {
-                    return Err(unsupported(f, op, "resume outside a resumable function"));
-                }
-                return Ok(vec![
-                    Stmt::If(IfStmt {
-                        span: DUMMY_SP,
-                        test: b::binary(BinaryOp::EqEqEq, b::id("_action"), b::string("throw")),
-                        cons: Box::new(Stmt::Throw(ThrowStmt {
-                            span: DUMMY_SP,
-                            arg: b::id("_resume"),
-                        })),
-                        alt: None,
-                    }),
-                    b::assign(r(0)?, b::id("_resume")),
-                    b::assign(
-                        r(1)?,
-                        b::binary(BinaryOp::EqEqEq, b::id("_action"), b::string("return")),
-                    ),
-                ]);
-            }
-            "SaveGenerator" | "SaveGeneratorLong" => {
-                if !resumable {
-                    return Err(unsupported(f, op, "save outside a resumable function"));
-                }
-                return Ok(vec![
-                    set_pc(cfg::relative_target(op, 0)?),
-                    b::assign(b::id("_suspended"), b::boolean(true)),
-                ]);
-            }
-            // Array literals create intrinsic arrays without consulting a
-            // replaceable global Array constructor.
-            "Debugger" => {
-                return Ok(vec![Stmt::Debugger(DebuggerStmt { span: DUMMY_SP })]);
-            }
-            "AsyncBreakCheck" => return Ok(vec![]),
-            "ProfilePoint" => {
-                uint(op, 0)?;
-                return Ok(vec![]);
-            }
-            _ => return Err(unsupported(f, op, "opcode has no verified SWC lowering")),
-        };
-        Ok(vec![b::assign(r(0)?, value)])
+        if let Some(result) = self.control_instruction(f, op, resumable) {
+            return result;
+        }
+        Err(unsupported(f, op, "opcode has no verified SWC lowering"))
     }
 }
 

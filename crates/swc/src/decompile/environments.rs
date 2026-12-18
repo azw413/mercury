@@ -56,6 +56,9 @@ impl Lower<'_> {
     ) -> Result<Vec<Stmt>, Error> {
         let r = |i| register(f, op, i);
         let value = match op.name.as_str() {
+            // Environment arrays store their parent at index 0 and bytecode
+            // slots at index + 1. Passing the exact same array to each child
+            // preserves shared mutation between sibling closures.
             "CreateEnvironment" if self.version == 96 => {
                 let slots = environment_slot_count(f.environment_size, f, op)?;
                 let mut values = Vec::with_capacity(slots.saturating_add(1));
